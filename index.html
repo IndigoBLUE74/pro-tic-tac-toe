@@ -1334,6 +1334,11 @@
 
     function drawRubiksSVG(svg) {
       svg.innerHTML = "";
+      // Full-canvas transparent drag catcher so grabbing ANYWHERE (even empty space or filled blocks) spins smoothly!
+      svgEl("rect", {
+        x: "0", y: "0", width: "460", height: "390",
+        fill: "transparent", "pointer-events": "all"
+      }, svg);
       const threats = state.radarOn ? getThreats3D() : [];
       const oppThreats = threats.filter(t => t.player !== state.turn);
       const ownThreats = threats.filter(t => t.player === state.turn);
