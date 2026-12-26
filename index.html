@@ -11,6 +11,7 @@
   <style>
     :root {
       --background: #0b1120;
+      --page-bg: #0b1120;
       --card: #131c31;
       --card-border: #253352;
       --border: #2f4066;
@@ -25,10 +26,13 @@
       --warning: #f59e0b;
       --error: #ef4444;
       --success: #22c55e;
+      --font-main: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      --card-shadow: none;
     }
     @media (prefers-color-scheme: light) {
-      :root {
+      :root:not([data-theme]), :root[data-theme="default"] {
         --background: #f1f5f9;
+        --page-bg: #f1f5f9;
         --card: #ffffff;
         --card-border: #e2e8f0;
         --border: #cbd5e1;
@@ -44,6 +48,228 @@
         --error: #dc2626;
         --success: #16a34a;
       }
+    }
+    /* 1. Cyber Neon Arcade */
+    :root[data-theme="neon"] {
+      --background: #06060e;
+      --page-bg: linear-gradient(145deg, #05050a 0%, #100826 100%);
+      --card: #0c0d1f;
+      --card-border: rgba(34, 211, 238, 0.35);
+      --border: rgba(34, 211, 238, 0.65);
+      --foreground: #f8fafc;
+      --muted-foreground: #67e8f9;
+      --primary: #22d3ee;
+      --primary-foreground: #05050a;
+      --chart-1: #22d3ee;
+      --chart-2: #f43f5e;
+      --chart-3: #c084fc;
+      --chart-4: #34d399;
+      --warning: #facc15;
+      --error: #f43f5e;
+      --success: #22d3ee;
+      --card-shadow: 0 0 24px rgba(34, 211, 238, 0.14);
+    }
+    /* 2. Swiss Minimal */
+    :root[data-theme="swiss"] {
+      --background: #f5f5f2;
+      --page-bg: #f5f5f2;
+      --card: #ffffff;
+      --card-border: #e4e4df;
+      --border: #d4d4d0;
+      --foreground: #111111;
+      --muted-foreground: #71717a;
+      --primary: #ea580c;
+      --primary-foreground: #ffffff;
+      --chart-1: #111111;
+      --chart-2: #ea580c;
+      --chart-3: #52525b;
+      --chart-4: #0f766e;
+      --warning: #d97706;
+      --error: #dc2626;
+      --success: #15803d;
+      --card-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+    }
+    /* 3. Glass Aurora */
+    :root[data-theme="aurora"] {
+      --background: #172042;
+      --page-bg: linear-gradient(135deg, #1e1b4b 0%, #0f766e 55%, #312e81 100%);
+      --card: rgba(255, 255, 255, 0.11);
+      --card-border: rgba(255, 255, 255, 0.22);
+      --border: rgba(255, 255, 255, 0.34);
+      --foreground: #ffffff;
+      --muted-foreground: rgba(255, 255, 255, 0.78);
+      --primary: #5eead4;
+      --primary-foreground: #0f172a;
+      --chart-1: #99f6e4;
+      --chart-2: #fbcfe8;
+      --chart-3: #c4b5fd;
+      --chart-4: #6ee7b7;
+      --warning: #fde047;
+      --error: #fb7185;
+      --success: #5eead4;
+      --card-shadow: 0 8px 32px rgba(0, 0, 0, 0.22);
+    }
+    /* 4. Tactile Wooden Tabletop */
+    :root[data-theme="wood"] {
+      --background: #2b180d;
+      --page-bg: linear-gradient(145deg, #3b2314 0%, #1f1108 100%);
+      --card: #4a2c1a;
+      --card-border: #784b2a;
+      --border: #9a653e;
+      --foreground: #fef3c7;
+      --muted-foreground: #d6b08c;
+      --primary: #f59e0b;
+      --primary-foreground: #1f1108;
+      --chart-1: #fef3c7;
+      --chart-2: #f59e0b;
+      --chart-3: #fbbf24;
+      --chart-4: #a3e635;
+      --warning: #fbbf24;
+      --error: #f87171;
+      --success: #86efac;
+      --font-main: Georgia, "Times New Roman", serif;
+      --card-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+    }
+    /* 5. Toybox Arcade Pop */
+    :root[data-theme="toybox"] {
+      --background: #eff6ff;
+      --page-bg: linear-gradient(180deg, #38bdf8 0%, #2563eb 100%);
+      --card: #ffffff;
+      --card-border: #cbd5e1;
+      --border: #1e3a8a;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --chart-1: #2563eb;
+      --chart-2: #f43f5e;
+      --chart-3: #8b5cf6;
+      --chart-4: #10b981;
+      --warning: #f59e0b;
+      --error: #e11d48;
+      --success: #16a34a;
+      --card-shadow: 0 6px 0 #1e3a8a;
+    }
+    /* 6. Retro 8-Bit Pocket (Game Boy) */
+    :root[data-theme="retro"] {
+      --background: #9bbc0f;
+      --page-bg: #9bbc0f;
+      --card: #8bac0f;
+      --card-border: #306230;
+      --border: #0f380f;
+      --foreground: #0f380f;
+      --muted-foreground: #306230;
+      --primary: #0f380f;
+      --primary-foreground: #9bbc0f;
+      --chart-1: #0f380f;
+      --chart-2: #306230;
+      --chart-3: #0f380f;
+      --chart-4: #306230;
+      --warning: #0f380f;
+      --error: #0f380f;
+      --success: #0f380f;
+      --font-main: ui-monospace, SFMono-Regular, Consolas, monospace;
+      --card-shadow: 4px 4px 0 #0f380f;
+    }
+    /* 7. Luxury Obsidian & Gold */
+    :root[data-theme="obsidian"] {
+      --background: #09090b;
+      --page-bg: radial-gradient(circle at top, #211d16 0%, #09090b 100%);
+      --card: #121215;
+      --card-border: rgba(212, 175, 55, 0.30);
+      --border: rgba(212, 175, 55, 0.60);
+      --foreground: #f5e6c4;
+      --muted-foreground: #a89878;
+      --primary: #d4af37;
+      --primary-foreground: #09090b;
+      --chart-1: #e5c158;
+      --chart-2: #e4e4e7;
+      --chart-3: #c09a43;
+      --chart-4: #a7f3d0;
+      --warning: #fbbf24;
+      --error: #f87171;
+      --success: #d4af37;
+      --font-main: Georgia, "Times New Roman", serif;
+      --card-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+    }
+    /* 8. Blueprint Architect */
+    :root[data-theme="blueprint"] {
+      --background: #0d3268;
+      --page-bg: #103b7a;
+      --card: rgba(8, 36, 80, 0.88);
+      --card-border: rgba(255, 255, 255, 0.35);
+      --border: rgba(255, 255, 255, 0.68);
+      --foreground: #ffffff;
+      --muted-foreground: #bfdbfe;
+      --primary: #fde047;
+      --primary-foreground: #0d3268;
+      --chart-1: #ffffff;
+      --chart-2: #fde047;
+      --chart-3: #93c5fd;
+      --chart-4: #6ee7b7;
+      --warning: #fde047;
+      --error: #fda4af;
+      --success: #86efac;
+      --font-main: ui-monospace, SFMono-Regular, Consolas, monospace;
+      --card-shadow: none;
+    }
+    /* 9. Neo-Brutalist Streetwear */
+    :root[data-theme="brutalist"] {
+      --background: #d9f99d;
+      --page-bg: #fef9e7;
+      --card: #ffffff;
+      --card-border: #000000;
+      --border: #000000;
+      --foreground: #000000;
+      --muted-foreground: #27272a;
+      --primary: #000000;
+      --primary-foreground: #d9f99d;
+      --chart-1: #000000;
+      --chart-2: #db2777;
+      --chart-3: #2563eb;
+      --chart-4: #15803d;
+      --warning: #ea580c;
+      --error: #dc2626;
+      --success: #15803d;
+      --card-shadow: 5px 5px 0 #000000;
+    }
+    /* 10. Hologram Sci-Fi HUD */
+    :root[data-theme="hologram"] {
+      --background: #03111c;
+      --page-bg: radial-gradient(circle at 50% 15%, #083344 0%, #020617 100%);
+      --card: rgba(6, 24, 38, 0.88);
+      --card-border: rgba(45, 212, 191, 0.32);
+      --border: rgba(45, 212, 191, 0.62);
+      --foreground: #ccfbf1;
+      --muted-foreground: #5eead4;
+      --primary: #2dd4bf;
+      --primary-foreground: #020617;
+      --chart-1: #2dd4bf;
+      --chart-2: #fb923c;
+      --chart-3: #38bdf8;
+      --chart-4: #a78bfa;
+      --warning: #fbbf24;
+      --error: #fb7185;
+      --success: #2dd4bf;
+      --font-main: ui-monospace, SFMono-Regular, Consolas, monospace;
+      --card-shadow: 0 0 24px rgba(45, 212, 191, 0.14);
+    }
+    body {
+      background: var(--page-bg);
+      min-height: 100vh;
+      font-family: var(--font-main);
+    }
+    main {
+      box-shadow: var(--card-shadow);
+    }
+    :root[data-theme="aurora"] main, :root[data-theme="aurora"] section > div {
+      backdrop-filter: blur(14px);
+    }
+    :root[data-theme="toybox"] header h1, :root[data-theme="toybox"] header p {
+      color: #ffffff;
+    }
+    :root[data-theme="brutalist"] main, :root[data-theme="retro"] main {
+      border-width: 2.5px;
     }
     @keyframes popIn {
       0% { transform: scale(0.55); opacity: 0; }
@@ -112,6 +338,20 @@
           <option value="easy">Bot: Easy</option>
           <option value="medium" selected>Bot: Medium</option>
           <option value="pro">Bot: Pro</option>
+        </select>
+        <select id="theme-select" aria-label="UI Theme" title="Switch UI theme"
+          class="px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs font-medium">
+          <option value="default">Theme: Midnight</option>
+          <option value="neon">1. Cyber Neon</option>
+          <option value="swiss">2. Swiss Minimal</option>
+          <option value="aurora">3. Glass Aurora</option>
+          <option value="wood">4. Wooden Tabletop</option>
+          <option value="toybox">5. Toybox Pop</option>
+          <option value="retro">6. Retro 8-Bit</option>
+          <option value="obsidian">7. Obsidian &amp; Gold</option>
+          <option value="blueprint">8. Blueprint CAD</option>
+          <option value="brutalist">9. Neo-Brutalist</option>
+          <option value="hologram">10. Hologram HUD</option>
         </select>
         <button id="sound-btn" title="Toggle sound effects"
           class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">
@@ -2194,6 +2434,20 @@
       soundBtn.textContent = sfxEnabled ? "SFX: On" : "SFX: Off";
       if (sfxEnabled) SFX.placeX();
     });
+
+    // Theme Switcher (persisted in localStorage)
+    const themeSelect = document.getElementById("theme-select");
+    function applyTheme(themeId) {
+      document.documentElement.setAttribute("data-theme", themeId || "default");
+      themeSelect.value = themeId || "default";
+      try { localStorage.setItem("prottt-theme", themeId || "default"); } catch (_) {}
+      renderBoard();
+    }
+    themeSelect.addEventListener("change", () => applyTheme(themeSelect.value));
+    try {
+      const savedTheme = localStorage.getItem("prottt-theme");
+      if (savedTheme) applyTheme(savedTheme);
+    } catch (_) {}
 
     document.getElementById("btn-new-round").addEventListener("click", startNewRound);
 
