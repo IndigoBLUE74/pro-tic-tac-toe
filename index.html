@@ -386,10 +386,11 @@
         <span class="text-[var(--muted-foreground)] hidden sm:inline">Clock:</span>
         <select id="fade-speed" aria-label="Fade turn clock"
           class="px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs">
-          <option value="1200">Hyper (1.2s)</option>
-          <option value="1600">Blitz (1.6s)</option>
-          <option value="2000" selected>Pro (2.0s)</option>
-          <option value="3500">Chill (3.5s)</option>
+          <option value="1800">Blitz (1.8s)</option>
+          <option value="2500">Fast (2.5s)</option>
+          <option value="3000" selected>Pro (3.0s)</option>
+          <option value="4500">Chill (4.5s)</option>
+          <option value="6000">Relaxed (6.0s)</option>
         </select>
       </div>
 
@@ -694,7 +695,7 @@
       explode: 0.12, // 0 = tight Rubik's cube, 1 = spread floors
       focusFloor: null, // null = all floors, 0/1/2 = isolate floor for easy clicking
       autoSpin: false,
-      fadeLimitMs: 2000,
+      fadeLimitMs: 3000,
       board: [],
       turn: "X",
       winner: null,
@@ -703,7 +704,7 @@
       scores: { X: 0, O: 0, D: 0 },
       moveOrder: { X: [], O: [] },
       clockActive: false,
-      clockRemainingMs: 2000,
+      clockRemainingMs: 3000,
       lastFrameTs: null,
       lastTickSec: null,
       stolenTargetIdx: null,
