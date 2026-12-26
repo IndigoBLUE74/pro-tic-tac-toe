@@ -334,9 +334,10 @@
           <button id="opp-online" class="px-2.5 py-1 rounded-md font-medium transition-colors">Online 1v1</button>
         </div>
         <select id="bot-diff" aria-label="Bot difficulty"
-          class="px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs">
+          class="px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs font-medium">
+          <option value="adaptive" selected>Bot: Adaptive</option>
           <option value="easy">Bot: Easy</option>
-          <option value="medium" selected>Bot: Medium</option>
+          <option value="medium">Bot: Medium</option>
           <option value="pro">Bot: Pro</option>
         </select>
         <select id="theme-select" aria-label="UI Theme" title="Switch UI theme"
@@ -386,10 +387,11 @@
         <span class="text-[var(--muted-foreground)] hidden sm:inline">Clock:</span>
         <select id="fade-speed" aria-label="Fade turn clock"
           class="px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs">
+          <option value="auto" selected>Auto (Adapts)</option>
           <option value="1200">Hyper (1.2s)</option>
           <option value="1800">Blitz (1.8s)</option>
           <option value="2500">Fast (2.5s)</option>
-          <option value="3000" selected>Pro (3.0s)</option>
+          <option value="3000">Pro (3.0s)</option>
           <option value="4500">Chill (4.5s)</option>
           <option value="6000">Relaxed (6.0s)</option>
         </select>
@@ -449,6 +451,60 @@
             <div id="label-o" class="text-[var(--muted-foreground)]">Bot</div>
             <div id="score-o" class="font-bold text-sm" style="color: var(--chart-2)">0</div>
           </div>
+        </div>
+      </div>
+
+      <!-- Real-Time Adaptive Coach & Player Profile Bar (vs Bot) -->
+      <div id="adaptive-bar" class="rounded-lg border border-[var(--card-border)] bg-[var(--background)] px-3 py-2.5 space-y-2 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <!-- Player Switcher (Pass to Sharon / Any Friend!) -->
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[var(--muted-foreground)]">Player:</span>
+            <select id="profile-select" aria-label="Player profile"
+              class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-semibold text-xs"></select>
+            <button id="btn-new-player" type="button" title="Add a fresh player profile (e.g. Sharon)"
+              class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:border-[var(--primary)] font-medium">
+              + New Player
+            </button>
+            <span id="adaptive-rank-pill" class="px-2 py-0.5 rounded-full font-mono font-semibold border border-[var(--border)] bg-[var(--card)]">
+              Calibrating…
+            </span>
+          </div>
+
+          <!-- Live Seconds & Score to Beat -->
+          <div class="flex items-center gap-2.5 font-mono flex-wrap">
+            <span id="speed-readout" class="text-[var(--muted-foreground)]">
+              Last: <strong class="text-[var(--foreground)]">--</strong> · Avg: <strong class="text-[var(--foreground)]">--</strong>
+            </span>
+            <span class="px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)]">
+              Score: <strong id="score-pts" style="color: var(--chart-1)">0</strong>
+              <span class="text-[var(--muted-foreground)]"> / Beat </span>
+              <strong id="score-target" style="color: var(--success)">500</strong>
+            </span>
+          </div>
+        </div>
+
+        <!-- Inline Add Player Input (hidden until + New Player clicked) -->
+        <div id="new-player-row" class="hidden items-center gap-1.5 pt-1 border-t border-[var(--card-border)]">
+          <input id="new-player-input" type="text" maxlength="18" placeholder="Friend's name (e.g. Sharon)"
+            class="flex-1 max-w-[200px] px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs" />
+          <button id="btn-save-player" type="button"
+            class="px-2.5 py-1 rounded-md font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">
+            Start Baseline
+          </button>
+          <button id="btn-cancel-player" type="button"
+            class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)]">
+            Cancel
+          </button>
+        </div>
+
+        <!-- Real-Time Adaptation Feed -->
+        <div class="flex items-center justify-between gap-2 text-[11px] text-[var(--muted-foreground)]">
+          <span id="adaptive-feed">Play 4 moves to lock in your personal speed baseline — then the game pushes you faster.</span>
+          <button id="btn-reset-profile" type="button" title="Reset this player's baseline & score"
+            class="shrink-0 underline hover:text-[var(--foreground)]">
+            Reset Profile
+          </button>
         </div>
       </div>
 
@@ -683,12 +739,206 @@
     }
     const LINES_4X4 = buildLines4x4();
 
+    // ---------- Real-Time Adaptive Player Profile Engine (Repeatable for Any Player, 100% Offline) ----------
+    const PROFILE_STORE_KEY = "prottt-adaptive-profiles-v1";
+    const CALIBRATION_MOVES = 4;
+
+    function createBlankProfile(name) {
+      return {
+        name,
+        skill: { fade: 0.36, stacked: 0.36, classic: 0.42, mega: 0.38 }, // continuous 0.15 .. 0.96
+        streak: { fade: 0, stacked: 0, classic: 0, mega: 0 },
+        calibrationSamples: [], // first 4 moves establish personal baseline
+        baselineMs: null,       // locked baseline seconds/move
+        avgMoveMs: null,        // exponential moving average speed
+        lastMoveMs: null,       // exact seconds of most recent move
+        adaptiveClockMs: 4200,  // starts generous during calibration, then pushes faster!
+        score: 0,               // cumulative performance score
+        targetScore: 500,       // live "Score to Beat" milestone
+        bestScore: 0,
+        gamesPlayed: 0
+      };
+    }
+
+    const AdaptiveEngine = {
+      store: { activeId: "p1", profiles: { p1: createBlankProfile("Player 1") } },
+
+      load() {
+        try {
+          const raw = localStorage.getItem(PROFILE_STORE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.profiles && Object.keys(parsed.profiles).length > 0) {
+              this.store = parsed;
+              if (!this.store.profiles[this.store.activeId]) {
+                this.store.activeId = Object.keys(this.store.profiles)[0];
+              }
+            }
+          }
+        } catch (_) {}
+      },
+
+      save() {
+        try { localStorage.setItem(PROFILE_STORE_KEY, JSON.stringify(this.store)); } catch (_) {}
+      },
+
+      current() {
+        return this.store.profiles[this.store.activeId];
+      },
+
+      list() {
+        return Object.entries(this.store.profiles).map(([id, p]) => ({ id, ...p }));
+      },
+
+      switchTo(id) {
+        if (!this.store.profiles[id]) return;
+        this.store.activeId = id;
+        this.save();
+      },
+
+      addPlayer(name) {
+        const clean = (name || "").trim().slice(0, 18) || `Player ${Object.keys(this.store.profiles).length + 1}`;
+        const id = "p_" + Date.now().toString(36);
+        this.store.profiles[id] = createBlankProfile(clean);
+        this.store.activeId = id;
+        this.save();
+        return id;
+      },
+
+      resetCurrent() {
+        const cur = this.current();
+        this.store.profiles[this.store.activeId] = createBlankProfile(cur.name);
+        this.save();
+      },
+
+      getLevel(mode) {
+        const s = this.current().skill[mode] ?? 0.4;
+        return Math.max(1, Math.min(10, Math.round(1 + s * 9)));
+      },
+
+      getEffectiveSkill(mode, diffSetting) {
+        if (diffSetting === "easy") return 0.20;
+        if (diffSetting === "medium") return 0.56;
+        if (diffSetting === "pro") return 0.96;
+        return this.current().skill[mode] ?? 0.40;
+      },
+
+      getEffectiveFadeClockMs(clockSetting) {
+        if (clockSetting === "auto") return this.current().adaptiveClockMs;
+        return Number(clockSetting) || 3000;
+      },
+
+      // Record every player move in real time: builds baseline -> pushes faster -> awards speed points!
+      recordPlayerMove(elapsedMs, mode) {
+        const p = this.current();
+        const clamped = Math.max(250, Math.min(8000, Math.round(elapsedMs)));
+        p.lastMoveMs = clamped;
+        let feed = "";
+
+        if (p.baselineMs === null) {
+          p.calibrationSamples.push(clamped);
+          const avg = Math.round(p.calibrationSamples.reduce((a, b) => a + b, 0) / p.calibrationSamples.length);
+          p.avgMoveMs = avg;
+
+          if (p.calibrationSamples.length >= CALIBRATION_MOVES) {
+            p.baselineMs = avg;
+            // Set initial push clock slightly tighter than comfortable margin so it gently pushes faster
+            p.adaptiveClockMs = Math.max(1500, Math.min(5000, Math.round(p.baselineMs * 1.32)));
+            feed = `${p.name}'s baseline locked at ${(p.baselineMs / 1000).toFixed(2)}s/move — pushing clock to ${(p.adaptiveClockMs / 1000).toFixed(1)}s!`;
+          } else {
+            const left = CALIBRATION_MOVES - p.calibrationSamples.length;
+            feed = `Calibrating ${p.name}: ${(clamped / 1000).toFixed(2)}s (${left} more move${left > 1 ? "s" : ""} to set baseline).`;
+          }
+          p.score += 15;
+        } else {
+          p.avgMoveMs = Math.round(p.avgMoveMs * 0.78 + clamped * 0.22);
+          const beatBase = clamped < p.baselineMs;
+          const speedPts = beatBase ? Math.round(25 + ((p.baselineMs - clamped) / 1000) * 30) : 10;
+          p.score += speedPts;
+
+          // Real-time push: if player beats their own baseline, gently nudge clock faster!
+          if (beatBase && mode === "fade") {
+            p.adaptiveClockMs = Math.max(1250, Math.round(p.adaptiveClockMs - 85));
+            feed = `Fast move (${(clamped / 1000).toFixed(2)}s vs ${(p.baselineMs / 1000).toFixed(2)}s base) +${speedPts} pts · Pushing clock → ${(p.adaptiveClockMs / 1000).toFixed(1)}s!`;
+          } else if (beatBase) {
+            feed = `Fast move (${(clamped / 1000).toFixed(2)}s — beat ${(p.baselineMs / 1000).toFixed(2)}s baseline!) +${speedPts} pts.`;
+          } else {
+            feed = `Move speed: ${(clamped / 1000).toFixed(2)}s · Beat ${(p.baselineMs / 1000).toFixed(2)}s for speed bonus!`;
+          }
+        }
+
+        const beatMsg = this._checkScoreMilestone(p);
+        if (beatMsg) feed = beatMsg;
+        this.save();
+        return feed;
+      },
+
+      recordFadeTimeout() {
+        const p = this.current();
+        p.adaptiveClockMs = Math.min(5500, p.adaptiveClockMs + 280);
+        this.save();
+        return `Clock ran out — widening ${p.name}'s adaptive clock to ${(p.adaptiveClockMs / 1000).toFixed(1)}s.`;
+      },
+
+      recordRoundResult(winner, mode) {
+        const p = this.current();
+        p.gamesPlayed++;
+        const prevLv = this.getLevel(mode);
+        let feed = "";
+
+        if (winner === "X") {
+          p.streak[mode] = Math.max(1, (p.streak[mode] || 0) + 1);
+          const step = 0.085 + (p.streak[mode] >= 2 ? 0.045 : 0);
+          p.skill[mode] = Math.min(0.96, (p.skill[mode] ?? 0.4) + step);
+
+          // Push speed tighter on win!
+          if (p.baselineMs !== null) {
+            p.adaptiveClockMs = Math.max(1250, Math.round(p.adaptiveClockMs - 180));
+          }
+          const winPts = 120 + this.getLevel(mode) * 25 + (p.streak[mode] - 1) * 40;
+          p.score += winPts;
+          const newLv = this.getLevel(mode);
+          feed = `${p.name} won (+${winPts} pts)! ${newLv > prevLv ? `Leveled up → Lv.${newLv}` : `Lv.${newLv}`} · Pushing pace faster (${(p.adaptiveClockMs / 1000).toFixed(1)}s clock).`;
+        } else if (winner === "O") {
+          p.streak[mode] = Math.min(-1, (p.streak[mode] || 0) - 1);
+          const ease = 0.075 + (p.streak[mode] <= -2 ? 0.05 : 0);
+          p.skill[mode] = Math.max(0.15, (p.skill[mode] ?? 0.4) - ease);
+          if (mode === "fade") {
+            p.adaptiveClockMs = Math.min(5200, p.adaptiveClockMs + 240);
+          }
+          const newLv = this.getLevel(mode);
+          feed = `Bot took that one — adapting to ${p.name} (Lv.${newLv}${mode === "fade" ? `, clock ${(p.adaptiveClockMs / 1000).toFixed(1)}s` : ""}) for a tighter match.`;
+        } else {
+          p.score += 50;
+          p.skill[mode] = Math.min(0.96, (p.skill[mode] ?? 0.4) + 0.02);
+          feed = `Draw (+50 pts)! Holding steady at Lv.${this.getLevel(mode)}.`;
+        }
+
+        const beatMsg = this._checkScoreMilestone(p);
+        if (beatMsg) feed = beatMsg;
+        this.save();
+        return feed;
+      },
+
+      _checkScoreMilestone(p) {
+        if (p.score > p.bestScore) p.bestScore = p.score;
+        if (p.score >= p.targetScore) {
+          const beaten = p.targetScore;
+          p.targetScore = Math.ceil((p.score + 350) / 250) * 250;
+          return `🎯 ${p.name} BEAT ${beaten} pts! New Score to Beat: ${p.targetScore} pts!`;
+        }
+        return "";
+      }
+    };
+    AdaptiveEngine.load();
+
     // ---------- Game State ----------
     const state = {
       mode: "stacked",
       opponent: "ai", // "ai" | "local" | "online"
       get vsAI() { return this.opponent === "ai"; },
-      difficulty: "medium", // "easy" | "medium" | "pro"
+      difficulty: "adaptive", // "adaptive" | "easy" | "medium" | "pro"
+      clockSetting: "auto",   // "auto" | ms string
       stack3DView: true,
       radarOn: false,
       yawDeg: -34,
@@ -696,7 +946,7 @@
       explode: 0.12, // 0 = tight Rubik's cube, 1 = spread floors
       focusFloor: null, // null = all floors, 0/1/2 = isolate floor for easy clicking
       autoSpin: false,
-      fadeLimitMs: 3000,
+      fadeLimitMs: AdaptiveEngine.getEffectiveFadeClockMs("auto"),
       board: [],
       turn: "X",
       winner: null,
@@ -705,9 +955,11 @@
       scores: { X: 0, O: 0, D: 0 },
       moveOrder: { X: [], O: [] },
       clockActive: false,
-      clockRemainingMs: 3000,
+      clockRemainingMs: AdaptiveEngine.getEffectiveFadeClockMs("auto"),
       lastFrameTs: null,
       lastTickSec: null,
+      turnStartedAt: null,
+      adaptiveFeed: "",
       stolenTargetIdx: null,
       vanishedCell: null,
       lastPlacedIdx: null,
@@ -751,6 +1003,15 @@
     const oppOnlineBtn = document.getElementById("opp-online");
     const botDiffSelect = document.getElementById("bot-diff");
     const soundBtn = document.getElementById("sound-btn");
+    const adaptiveBar = document.getElementById("adaptive-bar");
+    const profileSelect = document.getElementById("profile-select");
+    const adaptiveRankPill = document.getElementById("adaptive-rank-pill");
+    const speedReadout = document.getElementById("speed-readout");
+    const scorePtsEl = document.getElementById("score-pts");
+    const scoreTargetEl = document.getElementById("score-target");
+    const adaptiveFeedEl = document.getElementById("adaptive-feed");
+    const newPlayerRow = document.getElementById("new-player-row");
+    const newPlayerInput = document.getElementById("new-player-input");
     const onlinePanel = document.getElementById("online-panel");
     const onlineIdle = document.getElementById("online-idle");
     const onlineActive = document.getElementById("online-active");
@@ -949,7 +1210,7 @@
         if (p === state.onlineRole) return `You (${p})`;
         return `Friend (${p})`;
       }
-      if (p === "X") return "Player X";
+      if (p === "X") return state.vsAI ? `${AdaptiveEngine.current().name} (X)` : "Player X";
       return state.vsAI ? "Bot (O)" : "Player O";
     }
 
@@ -1004,9 +1265,11 @@
       state.winKind = "";
       state.moveOrder = { X: [], O: [] };
       state.clockActive = false;
+      state.fadeLimitMs = AdaptiveEngine.getEffectiveFadeClockMs(state.clockSetting);
       state.clockRemainingMs = state.fadeLimitMs;
       state.lastFrameTs = null;
       state.lastTickSec = null;
+      state.turnStartedAt = null;
       state.stolenTargetIdx = null;
       state.vanishedCell = null;
       state.lastPlacedIdx = null;
@@ -1030,6 +1293,17 @@
 
       const player = state.turn;
       const wasSteal = (state.mode === "fade" && state.stolenTargetIdx === idx);
+
+      // Measure live move speed for the human player (vs Bot) to calibrate & push faster in real time!
+      if (state.vsAI && player === "X" && !isRemoteOrAI) {
+        if (state.turnStartedAt !== null) {
+          const elapsed = performance.now() - state.turnStartedAt;
+          state.adaptiveFeed = AdaptiveEngine.recordPlayerMove(elapsed, state.mode);
+          if (state.clockSetting === "auto") {
+            state.fadeLimitMs = AdaptiveEngine.getEffectiveFadeClockMs("auto");
+          }
+        }
+      }
 
       state.board[idx] = player;
       state.lastPlacedIdx = idx;
@@ -1064,6 +1338,7 @@
             state.winLine = megaWin.cells;
             state.winKind = megaWin.kind;
             state.scores[player]++;
+            if (state.vsAI) state.adaptiveFeed = AdaptiveEngine.recordRoundResult(player, state.mode);
             SFX.win();
             renderAll();
             return;
@@ -1090,6 +1365,7 @@
             state.winner = "DRAW";
             state.winKind = "No Mega lines left";
             state.scores.D++;
+            if (state.vsAI) state.adaptiveFeed = AdaptiveEngine.recordRoundResult("DRAW", state.mode);
             SFX.draw();
             renderAll();
             return;
@@ -1097,6 +1373,7 @@
         }
 
         state.turn = player === "X" ? "O" : "X";
+        if (state.turn === "X") state.turnStartedAt = performance.now();
         renderAll();
         scheduleAIIfNeeded();
         return;
@@ -1114,13 +1391,16 @@
         state.clockActive = false;
         if (res.winner === "DRAW") { state.scores.D++; SFX.draw(); }
         else { state.scores[res.winner]++; SFX.win(); }
+        if (state.vsAI) state.adaptiveFeed = AdaptiveEngine.recordRoundResult(res.winner, state.mode);
         renderAll();
         return;
       }
 
       state.turn = player === "X" ? "O" : "X";
+      if (state.turn === "X") state.turnStartedAt = performance.now();
       if (state.mode === "fade") {
         state.clockActive = true;
+        state.fadeLimitMs = AdaptiveEngine.getEffectiveFadeClockMs(state.clockSetting);
         state.clockRemainingMs = state.fadeLimitMs;
         state.lastFrameTs = performance.now();
         state.lastTickSec = null;
@@ -1137,6 +1417,12 @@
         sendNet({ type: "timeout" });
       }
       const slowPlayer = state.turn;
+      if (state.vsAI && slowPlayer === "X") {
+        state.adaptiveFeed = AdaptiveEngine.recordFadeTimeout();
+        if (state.clockSetting === "auto") {
+          state.fadeLimitMs = AdaptiveEngine.getEffectiveFadeClockMs("auto");
+        }
+      }
       const ownMarks = state.moveOrder[slowPlayer];
       SFX.fadeLoss();
 
@@ -1151,6 +1437,7 @@
       }
 
       state.turn = slowPlayer === "X" ? "O" : "X";
+      if (state.turn === "X") state.turnStartedAt = performance.now();
       state.clockRemainingMs = state.fadeLimitMs;
       state.lastFrameTs = performance.now();
       state.lastTickSec = null;
@@ -1159,14 +1446,14 @@
       scheduleAIIfNeeded();
     }
 
-    // ---------- Offline Bot AI (Easy / Medium / Pro) ----------
+    // ---------- Offline Bot AI (Continuous Adaptive Skill 0.15..0.96 + Easy/Medium/Pro) ----------
     function pickAIMoveMega() {
       const board = state.board;
       const empty = [];
       for (let i = 0; i < 16; i++) if (board[i] === null) empty.push(i);
       if (empty.length === 0) return -1;
 
-      const diff = state.difficulty;
+      const s = AdaptiveEngine.getEffectiveSkill("mega", state.difficulty);
       const owns = (v, p) => v === p || v === (p === "X" ? "MX" : "MO");
       const completesNormal = (idx, p) => {
         board[idx] = p;
@@ -1183,27 +1470,29 @@
       };
 
       // 1. Forge Mega O on a square that immediately wins Mega Tic-Tac-Toe!
-      for (const i of empty) {
-        if (completesNormal(i, "O") && completesMegaWin(i, "MO")) return i;
+      if (Math.random() < Math.min(1, 0.55 + s * 0.55)) {
+        for (const i of empty) {
+          if (completesNormal(i, "O") && completesMegaWin(i, "MO")) return i;
+        }
       }
       // 2. Block X from forging a Mega-winning MX!
-      if (diff !== "easy") {
+      if (Math.random() < Math.min(1, 0.30 + s * 0.78)) {
         for (const i of empty) {
           if (completesNormal(i, "X") && completesMegaWin(i, "MX")) return i;
         }
       }
       // 3. Forge any Mega O (preferring squares aligned with existing MO or blocking MX lines!)
       const forgeMoves = empty.filter(i => completesNormal(i, "O"));
-      if (forgeMoves.length > 0 && (diff !== "easy" || Math.random() < 0.7)) {
+      if (forgeMoves.length > 0 && Math.random() < Math.min(1, 0.45 + s * 0.6)) {
         let bestF = forgeMoves[0], bestS = -1;
         for (const i of forgeMoves) {
-          let sc = Math.random();
+          let sc = Math.random() * (1.5 - s);
           for (const l of LINES_4X4) {
             if (!l.cells.includes(i)) continue;
             const mo = l.cells.filter(c => board[c] === "MO").length;
             const mx = l.cells.filter(c => board[c] === "MX").length;
             if (mo > 0 && mx === 0) sc += mo * 5;
-            if (mx === 2) sc += 8; // drop Mega O as a blocker!
+            if (mx === 2) sc += 8;
           }
           if (sc > bestS) { bestS = sc; bestF = i; }
         }
@@ -1211,12 +1500,12 @@
       }
       // 4. Block X from forging a Mega X
       const xForgeMoves = empty.filter(i => completesNormal(i, "X"));
-      if (xForgeMoves.length > 0 && Math.random() < (diff === "pro" ? 0.95 : diff === "medium" ? 0.72 : 0.35)) {
+      if (xForgeMoves.length > 0 && Math.random() < Math.min(0.96, 0.25 + s * 0.78)) {
         return xForgeMoves[0];
       }
 
       // 5. Build toward O lines (including chaining off existing MO!)
-      const noise = diff === "pro" ? 0.8 : diff === "medium" ? 3.0 : 7.0;
+      const noise = Math.max(0.5, (1 - s) * 7.5);
       const scores = new Map(empty.map(i => [i, Math.random() * noise]));
       for (const l of LINES_4X4) {
         const vals = l.cells.map(c => board[c]);
@@ -1228,8 +1517,7 @@
         const w = oCnt === 1 ? (hasMO ? 5.8 : 4.5) : xCnt === 1 ? (hasMX ? 4.4 : 3.2) : 1.2;
         for (const c of l.cells) if (board[c] === null) scores.set(c, scores.get(c) + w);
       }
-      // Center 4 squares of 4x4 are super valuable
-      [5, 6, 9, 10].forEach(c => { if (scores.has(c)) scores.set(c, scores.get(c) + 1.5); });
+      [5, 6, 9, 10].forEach(c => { if (scores.has(c)) scores.set(c, scores.get(c) + 1.5 * s); });
 
       let best = empty[0], bestScore = -Infinity;
       for (const [cell, sc] of scores.entries()) if (sc > bestScore) { bestScore = sc; best = cell; }
@@ -1244,9 +1532,10 @@
       for (let i = 0; i < board.length; i++) if (board[i] === null) empty.push(i);
       if (empty.length === 0) return -1;
 
-      const diff = state.difficulty;
-      const blockChance = diff === "easy" ? 0.45 : diff === "medium" ? 0.82 : 1.0;
-      const winChance = diff === "easy" ? 0.65 : 1.0;
+      const s = AdaptiveEngine.getEffectiveSkill(state.mode, state.difficulty);
+      const winChance = Math.min(1, 0.55 + s * 0.55);
+      const blockChance = Math.min(1, 0.30 + s * 0.76);
+      const randomMistake = Math.max(0, (0.42 - s) * 0.9);
 
       // 1. Immediate win for O
       if (Math.random() < winChance) {
@@ -1268,18 +1557,17 @@
         }
       }
 
-      // Easy mode occasionally picks a random open cubie
-      if (diff === "easy" && Math.random() < 0.55) {
+      if (Math.random() < randomMistake) {
         return empty[Math.floor(Math.random() * empty.length)];
       }
 
       // Fade steal
       if (state.mode === "fade" && state.stolenTargetIdx !== null && board[state.stolenTargetIdx] === null) {
-        if (Math.random() < (diff === "pro" ? 0.88 : 0.6)) return state.stolenTargetIdx;
+        if (Math.random() < Math.min(0.95, 0.4 + s * 0.55)) return state.stolenTargetIdx;
       }
 
       // 3. Heuristic line scoring
-      const noise = diff === "pro" ? 0.6 : diff === "medium" ? 3.5 : 8.0;
+      const noise = Math.max(0.4, (1 - s) * 8.2);
       const scores = new Map(empty.map(i => [i, Math.random() * noise]));
       for (const line of lines) {
         let oCount = 0, xCount = 0;
@@ -1293,8 +1581,8 @@
       }
 
       const centerIdx = state.mode === "stacked" ? 13 : 4;
-      if (scores.has(centerIdx) && diff !== "easy") {
-        scores.set(centerIdx, scores.get(centerIdx) + (diff === "pro" ? 3.5 : 1.2));
+      if (scores.has(centerIdx)) {
+        scores.set(centerIdx, scores.get(centerIdx) + 3.6 * s);
       }
 
       let best = empty[0], bestScore = -Infinity;
@@ -1308,9 +1596,15 @@
       clearPendingAI();
       if (!state.vsAI || state.winner || state.turn !== "O") return;
 
-      let delay = state.mode === "fade"
-        ? Math.min(state.fadeLimitMs * 0.45, 500 + Math.random() * 700)
-        : 400 + Math.random() * 240;
+      const s = AdaptiveEngine.getEffectiveSkill(state.mode, state.difficulty);
+      let delay;
+      if (state.mode === "fade") {
+        // Fair human-like Bot pace scaled to the active Fade clock & adaptive level!
+        const targetRatio = Math.max(0.28, 0.62 - s * 0.28);
+        delay = Math.max(360, Math.min(state.fadeLimitMs * 0.72, state.fadeLimitMs * targetRatio + Math.random() * 260));
+      } else {
+        delay = 380 + Math.random() * 240;
+      }
 
       state.aiPending = setTimeout(() => {
         state.aiPending = null;
@@ -2264,6 +2558,36 @@
       scoreO.textContent = state.scores.O;
       scoreD.textContent = state.scores.D;
 
+      // Render Adaptive Coach & Player Profile Bar (visible in vs Bot)
+      adaptiveBar.style.display = state.vsAI ? "block" : "none";
+      if (state.vsAI) {
+        const prof = AdaptiveEngine.current();
+        const profiles = AdaptiveEngine.list();
+        profileSelect.innerHTML = profiles
+          .map(p => `<option value="${p.id}"${p.id === AdaptiveEngine.store.activeId ? " selected" : ""}>${p.name} (${p.bestScore} best)</option>`)
+          .join("");
+
+        const lv = AdaptiveEngine.getLevel(state.mode);
+        if (prof.baselineMs === null) {
+          adaptiveRankPill.textContent = `Calibrating (${prof.calibrationSamples.length}/${CALIBRATION_MOVES})`;
+          adaptiveRankPill.style.color = "var(--warning)";
+        } else {
+          adaptiveRankPill.textContent = `Lv.${lv}/10 · Base ${(prof.baselineMs / 1000).toFixed(2)}s`;
+          adaptiveRankPill.style.color = "var(--chart-1)";
+        }
+
+        const lastTxt = prof.lastMoveMs !== null ? `${(prof.lastMoveMs / 1000).toFixed(2)}s` : "--";
+        const avgTxt = prof.avgMoveMs !== null ? `${(prof.avgMoveMs / 1000).toFixed(2)}s` : "--";
+        speedReadout.innerHTML = `Last: <strong class="text-[var(--foreground)]">${lastTxt}</strong> · Avg: <strong class="text-[var(--foreground)]">${avgTxt}</strong>`;
+        scorePtsEl.textContent = String(prof.score);
+        scoreTargetEl.textContent = String(prof.targetScore);
+        adaptiveFeedEl.textContent = state.adaptiveFeed || (
+          prof.baselineMs === null
+            ? `Play ${CALIBRATION_MOVES} moves to set ${prof.name}'s baseline speed — then the game pushes you faster!`
+            : `Adaptive Lv.${lv} active for ${prof.name} · Auto Fade clock: ${(prof.adaptiveClockMs / 1000).toFixed(1)}s · Beat ${prof.targetScore} pts!`
+        );
+      }
+
       if (state.winner === "DRAW") {
         turnBadge.textContent = "=";
         turnBadge.style.color = "var(--foreground)";
@@ -2382,8 +2706,44 @@
     });
 
     fadeSpeedSelect.addEventListener("change", () => {
-      state.fadeLimitMs = Number(fadeSpeedSelect.value);
+      state.clockSetting = fadeSpeedSelect.value;
+      state.fadeLimitMs = AdaptiveEngine.getEffectiveFadeClockMs(state.clockSetting);
       startNewRound();
+    });
+
+    // Player Profile Switcher & New Player ("Pass to Sharon")
+    profileSelect.addEventListener("change", () => {
+      AdaptiveEngine.switchTo(profileSelect.value);
+      state.adaptiveFeed = `Switched to ${AdaptiveEngine.current().name}'s adaptive profile!`;
+      state.scores = { X: 0, O: 0, D: 0 };
+      startNewRound(false);
+    });
+
+    document.getElementById("btn-new-player").addEventListener("click", () => {
+      newPlayerRow.style.display = "flex";
+      newPlayerInput.value = "";
+      newPlayerInput.focus();
+    });
+    document.getElementById("btn-cancel-player").addEventListener("click", () => {
+      newPlayerRow.style.display = "none";
+    });
+    const saveNewPlayer = () => {
+      const name = newPlayerInput.value.trim();
+      if (!name) return;
+      AdaptiveEngine.addPlayer(name);
+      newPlayerRow.style.display = "none";
+      state.adaptiveFeed = `Welcome ${name}! Play 4 moves to calibrate your personal speed baseline.`;
+      state.scores = { X: 0, O: 0, D: 0 };
+      startNewRound(false);
+    };
+    document.getElementById("btn-save-player").addEventListener("click", saveNewPlayer);
+    newPlayerInput.addEventListener("keydown", (e) => { if (e.key === "Enter") saveNewPlayer(); });
+
+    document.getElementById("btn-reset-profile").addEventListener("click", () => {
+      AdaptiveEngine.resetCurrent();
+      state.adaptiveFeed = `${AdaptiveEngine.current().name}'s baseline & score reset — ready to recalibrate!`;
+      state.scores = { X: 0, O: 0, D: 0 };
+      startNewRound(false);
     });
 
     stackViewToggle.addEventListener("click", () => {
