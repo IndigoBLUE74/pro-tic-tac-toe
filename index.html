@@ -1,0 +1,2116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pro Tic-Tac-Toe</title>
+  <meta name="description" content="Pro Tic-Tac-Toe — 4 modes (Fade, 3D Rubik's Stacked, Classic, Mega 4x4) with offline Bot AI and instant 1-tap Online 1v1 invite links." />
+  <meta name="theme-color" content="#0b1120" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+  <style>
+    :root {
+      --background: #0b1120;
+      --card: #131c31;
+      --card-border: #253352;
+      --border: #2f4066;
+      --foreground: #f8fafc;
+      --muted-foreground: #94a3b8;
+      --primary: #6366f1;
+      --primary-foreground: #ffffff;
+      --chart-1: #38bdf8;
+      --chart-2: #f472b6;
+      --chart-3: #a78bfa;
+      --chart-4: #34d399;
+      --warning: #f59e0b;
+      --error: #ef4444;
+      --success: #22c55e;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --background: #f1f5f9;
+        --card: #ffffff;
+        --card-border: #e2e8f0;
+        --border: #cbd5e1;
+        --foreground: #0f172a;
+        --muted-foreground: #64748b;
+        --primary: #4f46e5;
+        --primary-foreground: #ffffff;
+        --chart-1: #0284c7;
+        --chart-2: #db2777;
+        --chart-3: #7c3aed;
+        --chart-4: #059669;
+        --warning: #d97706;
+        --error: #dc2626;
+        --success: #16a34a;
+      }
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.55); opacity: 0; }
+      70% { transform: scale(1.08); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes stealPulse {
+      0%, 100% { box-shadow: 0 0 0 0 var(--error); }
+      50% { box-shadow: 0 0 0 5px transparent; }
+    }
+    @keyframes winGlow {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+    @keyframes vanishBurst {
+      0% { transform: scale(1); opacity: 0.9; }
+      100% { transform: scale(1.45); opacity: 0; }
+    }
+    @keyframes beamPulse {
+      0%, 100% { stroke-opacity: 1; }
+      50% { stroke-opacity: 0.42; }
+    }
+    @keyframes radarDash {
+      to { stroke-dashoffset: -22; }
+    }
+    .mark-pop { animation: popIn 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .win-cell { animation: winGlow 1.1s ease-in-out infinite; }
+    .steal-ring { animation: stealPulse 1s ease-in-out infinite; border-color: var(--error) !important; }
+    .vanish-ghost { animation: vanishBurst 380ms ease-out forwards; }
+    .win-beam-3d { animation: beamPulse 1.5s ease-in-out infinite; }
+    .radar-beam-3d { animation: radarDash 1s linear infinite; }
+    .cubie-hit { transition: opacity 120ms ease; }
+    @keyframes megaForge {
+      0% { transform: scale(0.5); filter: brightness(1.8); }
+      60% { transform: scale(1.14); filter: brightness(1.3); }
+      100% { transform: scale(1); filter: brightness(1); }
+    }
+    .mega-forge { animation: megaForge 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 font-sans">
+  <div class="max-w-3xl mx-auto px-3 sm:px-5 py-4 space-y-3.5">
+
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-3 border-b border-[var(--border)]">
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-lg font-bold tracking-tight">Pro Tic-Tac-Toe</h1>
+          <span id="mode-pill" class="text-xs font-mono px-2 py-0.5 rounded-full bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">
+            Mode 2 · Stacked 3D
+          </span>
+        </div>
+        <p id="mode-subtitle" class="text-xs text-[var(--muted-foreground)] mt-0.5">
+          Interactive 3×3×3 Rubik's Cube — drag in 3D to spin, slide to explode layers, and watch Threat Radar.
+        </p>
+      </div>
+
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <div class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--card)] p-0.5 text-xs">
+          <button id="opp-ai" class="px-2.5 py-1 rounded-md font-medium transition-colors">vs Bot</button>
+          <button id="opp-2p" class="px-2.5 py-1 rounded-md font-medium transition-colors">2P Local</button>
+          <button id="opp-online" class="px-2.5 py-1 rounded-md font-medium transition-colors">Online 1v1</button>
+        </div>
+        <select id="bot-diff" aria-label="Bot difficulty"
+          class="px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs">
+          <option value="easy">Bot: Easy</option>
+          <option value="medium" selected>Bot: Medium</option>
+          <option value="pro">Bot: Pro</option>
+        </select>
+        <button id="sound-btn" title="Toggle sound effects"
+          class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">
+          SFX: On
+        </button>
+      </div>
+    </header>
+
+    <!-- Mode Tabs & Contextual Controls -->
+    <nav class="flex flex-wrap items-center gap-2 pb-0.5" role="tablist">
+      <div class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap">
+        <button data-mode="fade" role="tab"
+          class="mode-tab px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors">
+          1. Fade
+        </button>
+        <button data-mode="stacked" role="tab"
+          class="mode-tab px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors">
+          2. Stacked (3D)
+        </button>
+        <button data-mode="classic" role="tab"
+          class="mode-tab px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors">
+          3. Classic
+        </button>
+        <button data-mode="mega" role="tab"
+          class="mode-tab px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors">
+          4. Mega (4×4)
+        </button>
+      </div>
+
+      <!-- Fade Speed -->
+      <div id="fade-speed-wrap" class="ml-auto hidden items-center gap-1.5 text-xs">
+        <span class="text-[var(--muted-foreground)] hidden sm:inline">Clock:</span>
+        <select id="fade-speed" aria-label="Fade turn clock"
+          class="px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs">
+          <option value="1200">Hyper (1.2s)</option>
+          <option value="1600">Blitz (1.6s)</option>
+          <option value="2000" selected>Pro (2.0s)</option>
+          <option value="3500">Chill (3.5s)</option>
+        </select>
+      </div>
+
+      <!-- Stacked Rubik's 3D Controls -->
+      <div id="stack-view-wrap" class="ml-auto flex items-center gap-1.5 flex-wrap text-xs">
+        <div id="orbit-controls" class="inline-flex items-center rounded-lg border border-[var(--border)] bg-[var(--card)] p-0.5">
+          <button id="rot-left" type="button" title="Spin cube left"
+            class="px-2 py-1 rounded-md hover:bg-[var(--background)] text-[var(--foreground)] font-bold">↺</button>
+          <button id="rot-spin" type="button" title="Toggle smooth auto-spin"
+            class="px-2 py-1 rounded-md hover:bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] font-medium">Spin</button>
+          <button id="rot-reset" type="button" title="Reset 3D angle"
+            class="px-2 py-1 rounded-md hover:bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Reset</button>
+          <button id="rot-right" type="button" title="Spin cube right"
+            class="px-2 py-1 rounded-md hover:bg-[var(--background)] text-[var(--foreground)] font-bold">↻</button>
+        </div>
+        <button id="radar-toggle" type="button" title="Optional: highlight 1-move threats"
+          class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] font-medium transition-colors">
+          Hints: Off
+        </button>
+        <button id="stack-view-toggle" type="button"
+          class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:border-[var(--primary)] transition-colors">
+          View: Rubik's 3D
+        </button>
+      </div>
+    </nav>
+
+    <!-- Main Game Card -->
+    <main class="rounded-xl bg-[var(--card)] border border-[var(--border)] p-4 sm:p-5 space-y-3">
+
+      <!-- Status & Score Row -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--card-border)]">
+        <div class="flex items-center gap-2.5">
+          <span id="turn-badge"
+            class="inline-flex items-center justify-center w-8 h-8 rounded-lg font-extrabold text-sm border border-[var(--border)] bg-[var(--background)]">
+            X
+          </span>
+          <div>
+            <div id="status-main" class="text-sm font-semibold leading-tight">Player X's Turn</div>
+            <div id="status-sub" class="text-xs text-[var(--muted-foreground)] leading-tight mt-0.5">
+              49 winning lines active — drag the cube in any direction to inspect 3D diagonals.
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2.5 text-xs font-mono">
+          <div class="text-center px-2.5 py-1 rounded-md bg-[var(--background)] border border-[var(--card-border)]">
+            <div class="text-[var(--muted-foreground)]">X</div>
+            <div id="score-x" class="font-bold text-sm" style="color: var(--chart-1)">0</div>
+          </div>
+          <div class="text-center px-2.5 py-1 rounded-md bg-[var(--background)] border border-[var(--card-border)]">
+            <div class="text-[var(--muted-foreground)]">Draw</div>
+            <div id="score-d" class="font-bold text-sm text-[var(--foreground)]">0</div>
+          </div>
+          <div class="text-center px-2.5 py-1 rounded-md bg-[var(--background)] border border-[var(--card-border)]">
+            <div id="label-o" class="text-[var(--muted-foreground)]">Bot</div>
+            <div id="score-o" class="font-bold text-sm" style="color: var(--chart-2)">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Online 1v1 P2P Lobby Bar (Visible only in Online 1v1 mode) -->
+      <div id="online-panel" class="hidden rounded-lg border border-[var(--border)] bg-[var(--background)] p-3 space-y-2 text-xs">
+        <div id="online-idle" class="flex flex-wrap items-center justify-between gap-2">
+          <button id="btn-host-room" type="button"
+            class="px-3.5 py-1.5 rounded-lg font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition-opacity">
+            Create Room &amp; Copy Link
+          </button>
+          <div class="flex items-center gap-1.5">
+            <input id="join-code-input" type="text" maxlength="6" placeholder="Room code"
+              class="w-28 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-mono uppercase text-xs" />
+            <button id="btn-join-room" type="button"
+              class="px-3 py-1.5 rounded-lg font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:border-[var(--primary)] transition-colors">
+              Join
+            </button>
+          </div>
+        </div>
+        <div id="online-active" class="hidden flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="online-dot" class="inline-block w-2.5 h-2.5 rounded-full" style="background-color: var(--warning)"></span>
+            <span id="online-status-text" class="font-semibold">Connecting…</span>
+            <span id="online-room-pill" class="px-2 py-0.5 rounded font-mono bg-[var(--card)] border border-[var(--border)]"></span>
+          </div>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button id="btn-copy-invite" type="button"
+              class="px-2.5 py-1 rounded-md font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">
+              Copy Invite Link
+            </button>
+            <button id="btn-share-invite" type="button"
+              class="hidden px-2.5 py-1 rounded-md font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]">
+              Share
+            </button>
+            <button id="btn-leave-room" type="button"
+              class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+              Leave
+            </button>
+          </div>
+        </div>
+        <div id="online-error" class="hidden text-xs font-medium" style="color: var(--error)"></div>
+      </div>
+
+      <!-- Fade Timer Bar -->
+      <div id="fade-hud" class="hidden space-y-1.5">
+        <div class="flex items-center justify-between text-xs">
+          <span id="fade-hud-label" class="text-[var(--muted-foreground)]">Turn Shot Clock</span>
+          <span id="fade-clock-readout" class="font-mono font-semibold tabular-nums">3.5s</span>
+        </div>
+        <div class="w-full h-2.5 rounded-full bg-[var(--background)] border border-[var(--card-border)] overflow-hidden">
+          <div id="fade-clock-bar" class="h-full rounded-full transition-[width] duration-75"
+            style="width: 100%; background-color: var(--chart-1);"></div>
+        </div>
+      </div>
+
+      <!-- Rubik's Cube Spacing + Floor Tap Focus (Stacked 3D only) -->
+      <div id="rubik-slider-bar" class="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 flex-1 min-w-[180px]">
+          <span class="text-[var(--muted-foreground)] font-medium shrink-0">Rubik's</span>
+          <input id="explode-slider" type="range" min="0" max="100" value="12" aria-label="Cube layer spacing"
+            class="flex-1 max-w-[180px] accent-[var(--primary)] cursor-pointer" />
+          <span class="text-[var(--muted-foreground)] font-medium shrink-0">Spread</span>
+        </div>
+        <div id="floor-focus-group" class="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--background)] p-0.5">
+          <button data-floor="all" type="button" class="floor-btn px-2 py-0.5 rounded font-semibold">All</button>
+          <button data-floor="0" type="button" class="floor-btn px-2 py-0.5 rounded font-semibold">TOP</button>
+          <button data-floor="1" type="button" class="floor-btn px-2 py-0.5 rounded font-semibold">MID</button>
+          <button data-floor="2" type="button" class="floor-btn px-2 py-0.5 rounded font-semibold">BOT</button>
+        </div>
+      </div>
+
+      <!-- Board Mount Point -->
+      <div id="board-stage" class="flex flex-col items-center justify-center py-1 min-h-[300px]"></div>
+
+      <!-- Action Footer -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--card-border)]">
+        <div id="footer-hint" class="text-xs text-[var(--muted-foreground)]">
+          Red laser = Bot threat to block · Green laser = your winning shot · Drag cube to rotate 360°.
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-reset-scores"
+            class="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">
+            Reset Score
+          </button>
+          <button id="btn-new-round"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition-opacity">
+            New Round
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Compact Rules Reference -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+      <div class="rounded-lg bg-[var(--card)] border border-[var(--card-border)] p-3">
+        <div class="font-semibold mb-1" style="color: var(--chart-1)">1. Fade</div>
+        <p class="text-[var(--muted-foreground)] leading-relaxed">
+          Beat the clock every turn. Hesitate and your oldest mark fades so your opponent can steal it.
+        </p>
+      </div>
+      <div class="rounded-lg bg-[var(--card)] border border-[var(--card-border)] p-3">
+        <div class="font-semibold mb-1" style="color: var(--chart-2)">2. Stacked (3D)</div>
+        <p class="text-[var(--muted-foreground)] leading-relaxed">
+          27-cubie 3×3×3 Rubik's Cube with 49 win lines. Drag in 3D to spin and slide to spread layers.
+        </p>
+      </div>
+      <div class="rounded-lg bg-[var(--card)] border border-[var(--card-border)] p-3">
+        <div class="font-semibold mb-1" style="color: var(--chart-3)">3. Classic</div>
+        <p class="text-[var(--muted-foreground)] leading-relaxed">
+          Pure 3×3 Tic-Tac-Toe with no clock and no extra layers — 100% offline AI included.
+        </p>
+      </div>
+      <div class="rounded-lg bg-[var(--card)] border border-[var(--card-border)] p-3">
+        <div class="font-semibold mb-1" style="color: var(--error)">4. Mega (4×4)</div>
+        <p class="text-[var(--muted-foreground)] leading-relaxed">
+          Get 3 in a row to fuse into a locked Blue Mega X or Red Mega O blocker. Line up 3 Mega pieces to win!
+        </p>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const SVG_NS = "http://www.w3.org/2000/svg";
+
+    // ---------- Web Audio SFX ----------
+    let audioCtx = null;
+    let sfxEnabled = true;
+
+    function playTone(freq, dur = 0.08, type = "sine", vol = 0.09, slideTo = null) {
+      if (!sfxEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + dur);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+      } catch (_) {}
+    }
+
+    const SFX = {
+      placeX: () => playTone(520, 0.07, "triangle", 0.09, 640),
+      placeO: () => playTone(380, 0.08, "sine", 0.09, 450),
+      tick: () => playTone(880, 0.03, "square", 0.03),
+      fadeLoss: () => playTone(320, 0.24, "sawtooth", 0.07, 110),
+      steal: () => playTone(440, 0.07, "triangle", 0.1, 740),
+      megaForge: () => {
+        playTone(330, 0.09, "triangle", 0.1, 495);
+        setTimeout(() => playTone(660, 0.16, "triangle", 0.11, 880), 80);
+      },
+      win: () => {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+          setTimeout(() => playTone(f, 0.16, "triangle", 0.09), i * 75);
+        });
+      },
+      draw: () => {
+        playTone(360, 0.12, "sine", 0.07, 300);
+        setTimeout(() => playTone(300, 0.16, "sine", 0.07, 260), 120);
+      }
+    };
+
+    // ---------- Win Lines ----------
+    const LINES_2D = [
+      { cells: [0, 1, 2], kind: "Top Row" },
+      { cells: [3, 4, 5], kind: "Middle Row" },
+      { cells: [6, 7, 8], kind: "Bottom Row" },
+      { cells: [0, 3, 6], kind: "Left Column" },
+      { cells: [1, 4, 7], kind: "Center Column" },
+      { cells: [2, 5, 8], kind: "Right Column" },
+      { cells: [0, 4, 8], kind: "Diagonal" },
+      { cells: [2, 4, 6], kind: "Diagonal" }
+    ];
+
+    function buildLines3D() {
+      const lines = [];
+      const idx = (l, r, c) => l * 9 + r * 3 + c;
+      const layerLabel = ["Top", "Mid", "Bottom"];
+
+      for (let l = 0; l < 3; l++) {
+        for (let r = 0; r < 3; r++) lines.push({ cells: [idx(l, r, 0), idx(l, r, 1), idx(l, r, 2)], kind: `Flat ${layerLabel[l]} Layer` });
+        for (let c = 0; c < 3; c++) lines.push({ cells: [idx(l, 0, c), idx(l, 1, c), idx(l, 2, c)], kind: `Flat ${layerLabel[l]} Layer` });
+        lines.push({ cells: [idx(l, 0, 0), idx(l, 1, 1), idx(l, 2, 2)], kind: `Flat ${layerLabel[l]} Diagonal` });
+        lines.push({ cells: [idx(l, 0, 2), idx(l, 1, 1), idx(l, 2, 0)], kind: `Flat ${layerLabel[l]} Diagonal` });
+      }
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) lines.push({ cells: [idx(0, r, c), idx(1, r, c), idx(2, r, c)], kind: "Vertical Stack" });
+      }
+      for (let r = 0; r < 3; r++) {
+        lines.push({ cells: [idx(0, r, 0), idx(1, r, 1), idx(2, r, 2)], kind: "3D Staircase Slant" });
+        lines.push({ cells: [idx(0, r, 2), idx(1, r, 1), idx(2, r, 0)], kind: "3D Staircase Slant" });
+      }
+      for (let c = 0; c < 3; c++) {
+        lines.push({ cells: [idx(0, 0, c), idx(1, 1, c), idx(2, 2, c)], kind: "3D Staircase Slant" });
+        lines.push({ cells: [idx(0, 2, c), idx(1, 1, c), idx(2, 0, c)], kind: "3D Staircase Slant" });
+      }
+      lines.push({ cells: [idx(0, 0, 0), idx(1, 1, 1), idx(2, 2, 2)], kind: "3D Space Diagonal" });
+      lines.push({ cells: [idx(0, 0, 2), idx(1, 1, 1), idx(2, 2, 0)], kind: "3D Space Diagonal" });
+      lines.push({ cells: [idx(0, 2, 0), idx(1, 1, 1), idx(2, 0, 2)], kind: "3D Space Diagonal" });
+      lines.push({ cells: [idx(0, 2, 2), idx(1, 1, 1), idx(2, 0, 0)], kind: "3D Space Diagonal" });
+      return lines; // 49 total
+    }
+    const LINES_3D = buildLines3D();
+
+    function buildLines4x4() {
+      const lines = [];
+      const idx = (r, c) => r * 4 + c;
+      // 8 horizontal 3-in-a-row segments
+      for (let r = 0; r < 4; r++) {
+        lines.push({ cells: [idx(r,0), idx(r,1), idx(r,2)], kind: "Mega Row" });
+        lines.push({ cells: [idx(r,1), idx(r,2), idx(r,3)], kind: "Mega Row" });
+      }
+      // 8 vertical 3-in-a-row segments
+      for (let c = 0; c < 4; c++) {
+        lines.push({ cells: [idx(0,c), idx(1,c), idx(2,c)], kind: "Mega Column" });
+        lines.push({ cells: [idx(1,c), idx(2,c), idx(3,c)], kind: "Mega Column" });
+      }
+      // 4 down-right + 4 down-left 3-in-a-row diagonals
+      for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < 2; c++) {
+          lines.push({ cells: [idx(r,c), idx(r+1,c+1), idx(r+2,c+2)], kind: "Mega Diagonal" });
+          lines.push({ cells: [idx(r,c+2), idx(r+1,c+1), idx(r+2,c)], kind: "Mega Diagonal" });
+        }
+      }
+      return lines; // 24 lines
+    }
+    const LINES_4X4 = buildLines4x4();
+
+    // ---------- Game State ----------
+    const state = {
+      mode: "stacked",
+      opponent: "ai", // "ai" | "local" | "online"
+      get vsAI() { return this.opponent === "ai"; },
+      difficulty: "medium", // "easy" | "medium" | "pro"
+      stack3DView: true,
+      radarOn: false,
+      yawDeg: -34,
+      pitchDeg: 26,
+      explode: 0.12, // 0 = tight Rubik's cube, 1 = spread floors
+      focusFloor: null, // null = all floors, 0/1/2 = isolate floor for easy clicking
+      autoSpin: false,
+      fadeLimitMs: 2000,
+      board: [],
+      turn: "X",
+      winner: null,
+      winLine: [],
+      winKind: "",
+      scores: { X: 0, O: 0, D: 0 },
+      moveOrder: { X: [], O: [] },
+      clockActive: false,
+      clockRemainingMs: 2000,
+      lastFrameTs: null,
+      lastTickSec: null,
+      stolenTargetIdx: null,
+      vanishedCell: null,
+      lastPlacedIdx: null,
+      lastMegaForgedIdx: null,
+      megaEventMsg: "",
+      hoveredCell: null,
+      aiPending: null,
+      // Online P2P WebRTC state
+      onlineRole: null, // "X" (host) | "O" (guest)
+      onlineRoom: "",
+      onlineStatus: "idle", // "idle" | "connecting" | "waiting" | "connected" | "error"
+      onlineErrorMsg: ""
+    };
+
+    // ---------- DOM Refs ----------
+    const boardStage = document.getElementById("board-stage");
+    const modePill = document.getElementById("mode-pill");
+    const modeSubtitle = document.getElementById("mode-subtitle");
+    const turnBadge = document.getElementById("turn-badge");
+    const statusMain = document.getElementById("status-main");
+    const statusSub = document.getElementById("status-sub");
+    const scoreX = document.getElementById("score-x");
+    const scoreO = document.getElementById("score-o");
+    const scoreD = document.getElementById("score-d");
+    const labelO = document.getElementById("label-o");
+    const fadeHud = document.getElementById("fade-hud");
+    const fadeHudLabel = document.getElementById("fade-hud-label");
+    const fadeClockReadout = document.getElementById("fade-clock-readout");
+    const fadeClockBar = document.getElementById("fade-clock-bar");
+    const fadeSpeedWrap = document.getElementById("fade-speed-wrap");
+    const fadeSpeedSelect = document.getElementById("fade-speed");
+    const stackViewWrap = document.getElementById("stack-view-wrap");
+    const orbitControls = document.getElementById("orbit-controls");
+    const rubikSliderBar = document.getElementById("rubik-slider-bar");
+    const explodeSlider = document.getElementById("explode-slider");
+    const stackViewToggle = document.getElementById("stack-view-toggle");
+    const radarToggle = document.getElementById("radar-toggle");
+    const footerHint = document.getElementById("footer-hint");
+    const oppAiBtn = document.getElementById("opp-ai");
+    const opp2pBtn = document.getElementById("opp-2p");
+    const oppOnlineBtn = document.getElementById("opp-online");
+    const botDiffSelect = document.getElementById("bot-diff");
+    const soundBtn = document.getElementById("sound-btn");
+    const onlinePanel = document.getElementById("online-panel");
+    const onlineIdle = document.getElementById("online-idle");
+    const onlineActive = document.getElementById("online-active");
+    const onlineDot = document.getElementById("online-dot");
+    const onlineStatusText = document.getElementById("online-status-text");
+    const onlineRoomPill = document.getElementById("online-room-pill");
+    const onlineErrorEl = document.getElementById("online-error");
+    const joinCodeInput = document.getElementById("join-code-input");
+    const btnCopyInvite = document.getElementById("btn-copy-invite");
+    const btnShareInvite = document.getElementById("btn-share-invite");
+
+    // ---------- PeerJS WebRTC Online 1v1 ----------
+    let peerInstance = null;
+    let peerConn = null;
+    const PEER_PREFIX = "prottt2026-";
+    const ICE_CONFIG = {
+      config: {
+        iceServers: [
+          { urls: "stun:stun.l.google.com:19302" },
+          { urls: "stun:stun1.l.google.com:19302" }
+        ]
+      }
+    };
+
+    function genRoomCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let out = "";
+      for (let i = 0; i < 4; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function getInviteUrl() {
+      const url = new URL(window.location.href);
+      url.searchParams.set("room", state.onlineRoom);
+      return url.toString();
+    }
+
+    function sendNet(payload) {
+      if (peerConn && peerConn.open) {
+        try { peerConn.send(payload); } catch (_) {}
+      }
+    }
+
+    function disconnectOnline(silent = false) {
+      try { if (peerConn) peerConn.close(); } catch (_) {}
+      try { if (peerInstance) peerInstance.destroy(); } catch (_) {}
+      peerConn = null;
+      peerInstance = null;
+      state.onlineRole = null;
+      state.onlineRoom = "";
+      state.onlineStatus = "idle";
+      state.onlineErrorMsg = "";
+      try {
+        const u = new URL(window.location.href);
+        if (u.searchParams.has("room")) {
+          u.searchParams.delete("room");
+          window.history.replaceState({}, "", u.toString());
+        }
+      } catch (_) {}
+      if (!silent) renderAll();
+    }
+
+    function bindPeerConnection(conn) {
+      peerConn = conn;
+      conn.on("open", () => {
+        state.onlineStatus = "connected";
+        state.onlineErrorMsg = "";
+        if (state.onlineRole === "X") {
+          startNewRound(false);
+          sendNet({ type: "sync", mode: state.mode, fadeLimitMs: state.fadeLimitMs, scores: state.scores, reset: true });
+        }
+        renderAll();
+      });
+      conn.on("data", (msg) => {
+        if (!msg || typeof msg !== "object") return;
+        if (msg.type === "move") {
+          makeMove(msg.idx, true);
+        } else if (msg.type === "timeout") {
+          handleFadeTimeout(true);
+        } else if (msg.type === "sync") {
+          if (msg.mode) state.mode = msg.mode;
+          if (msg.fadeLimitMs) {
+            state.fadeLimitMs = msg.fadeLimitMs;
+            fadeSpeedSelect.value = String(msg.fadeLimitMs);
+          }
+          if (msg.scores) state.scores = msg.scores;
+          if (msg.reset) startNewRound(false);
+          else renderAll();
+        }
+      });
+      conn.on("close", () => {
+        state.onlineStatus = state.onlineRole === "X" ? "waiting" : "error";
+        state.onlineErrorMsg = "Friend disconnected.";
+        peerConn = null;
+        renderAll();
+      });
+      conn.on("error", () => {
+        state.onlineStatus = "error";
+        state.onlineErrorMsg = "Connection dropped — try rejoining.";
+        renderAll();
+      });
+    }
+
+    function hostOnlineRoom() {
+      if (typeof Peer === "undefined") {
+        state.onlineStatus = "error";
+        state.onlineErrorMsg = "Online P2P library still loading or offline — check connection.";
+        renderAll();
+        return;
+      }
+      disconnectOnline(true);
+      const code = genRoomCode();
+      state.onlineRole = "X";
+      state.onlineRoom = code;
+      state.onlineStatus = "connecting";
+      state.onlineErrorMsg = "";
+      state.scores = { X: 0, O: 0, D: 0 };
+      startNewRound(false);
+
+      const peer = new Peer(PEER_PREFIX + code, ICE_CONFIG);
+      peerInstance = peer;
+      peer.on("open", () => {
+        state.onlineStatus = "waiting";
+        copyInviteToClipboard();
+        renderAll();
+      });
+      peer.on("connection", (conn) => {
+        if (peerConn && peerConn.open) { conn.close(); return; }
+        bindPeerConnection(conn);
+      });
+      peer.on("error", (err) => {
+        state.onlineStatus = "error";
+        state.onlineErrorMsg = err?.type === "unavailable-id"
+          ? "Code busy — click Create Room again."
+          : "Could not open room (" + (err?.type || "network") + ").";
+        renderAll();
+      });
+    }
+
+    function joinOnlineRoom(rawCode) {
+      const code = (rawCode || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (code.length < 3) {
+        state.onlineErrorMsg = "Enter a valid room code.";
+        renderAll();
+        return;
+      }
+      if (typeof Peer === "undefined") {
+        state.onlineStatus = "error";
+        state.onlineErrorMsg = "Online P2P library still loading or offline — check connection.";
+        renderAll();
+        return;
+      }
+      disconnectOnline(true);
+      state.onlineRole = "O";
+      state.onlineRoom = code;
+      state.onlineStatus = "connecting";
+      state.onlineErrorMsg = "";
+      state.scores = { X: 0, O: 0, D: 0 };
+      startNewRound(false);
+
+      const peer = new Peer(undefined, ICE_CONFIG);
+      peerInstance = peer;
+      peer.on("open", () => {
+        const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
+        bindPeerConnection(conn);
+      });
+      peer.on("error", (err) => {
+        state.onlineStatus = "error";
+        state.onlineErrorMsg = err?.type === "peer-unavailable"
+          ? `Room ${code} not found — ask your friend to create a room first.`
+          : "Could not join room (" + (err?.type || "network") + ").";
+        renderAll();
+      });
+    }
+
+    async function copyInviteToClipboard() {
+      if (!state.onlineRoom) return;
+      const link = getInviteUrl();
+      try {
+        await navigator.clipboard.writeText(link);
+        btnCopyInvite.textContent = "Link Copied!";
+        setTimeout(() => { btnCopyInvite.textContent = "Copy Invite Link"; }, 1800);
+      } catch (_) {}
+    }
+
+    function canLocalPlayerAct() {
+      if (state.winner) return false;
+      if (state.opponent === "ai") return state.turn === "X";
+      if (state.opponent === "online") return state.onlineStatus === "connected" && state.turn === state.onlineRole;
+      return true;
+    }
+
+    // ---------- Helpers ----------
+    function playerLabel(p) {
+      if (state.opponent === "online") {
+        if (p === state.onlineRole) return `You (${p})`;
+        return `Friend (${p})`;
+      }
+      if (p === "X") return "Player X";
+      return state.vsAI ? "Bot (O)" : "Player O";
+    }
+
+    function markColor(p) {
+      return p === "X" ? "var(--chart-1)" : "var(--chart-2)";
+    }
+
+    function decode3D(idx) {
+      const l = Math.floor(idx / 9);
+      const rem = idx % 9;
+      return { l, r: Math.floor(rem / 3), c: rem % 3 };
+    }
+
+    function getThreats3D() {
+      if (state.mode !== "stacked" || state.winner) return [];
+      const threats = [];
+      for (const line of LINES_3D) {
+        const vals = line.cells.map(i => state.board[i]);
+        const empties = line.cells.filter(i => state.board[i] === null);
+        if (empties.length !== 1) continue;
+        const xCnt = vals.filter(v => v === "X").length;
+        const oCnt = vals.filter(v => v === "O").length;
+        if (xCnt === 2) threats.push({ player: "X", target: empties[0], cells: line.cells, kind: line.kind });
+        else if (oCnt === 2) threats.push({ player: "O", target: empties[0], cells: line.cells, kind: line.kind });
+      }
+      return threats;
+    }
+
+    function checkWin(board, mode) {
+      const lines = mode === "stacked" ? LINES_3D : LINES_2D;
+      for (const line of lines) {
+        const [a, b, c] = line.cells;
+        if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+          return { winner: board[a], cells: line.cells, kind: line.kind };
+        }
+      }
+      if (board.every(cell => cell !== null)) return { winner: "DRAW", cells: [], kind: "Board Full" };
+      return null;
+    }
+
+    function clearPendingAI() {
+      if (state.aiPending) { clearTimeout(state.aiPending); state.aiPending = null; }
+    }
+
+    function startNewRound(broadcast = true) {
+      clearPendingAI();
+      const size = state.mode === "stacked" ? 27 : state.mode === "mega" ? 16 : 9;
+      state.board = Array(size).fill(null);
+      state.turn = "X";
+      state.winner = null;
+      state.winLine = [];
+      state.winKind = "";
+      state.moveOrder = { X: [], O: [] };
+      state.clockActive = false;
+      state.clockRemainingMs = state.fadeLimitMs;
+      state.lastFrameTs = null;
+      state.lastTickSec = null;
+      state.stolenTargetIdx = null;
+      state.vanishedCell = null;
+      state.lastPlacedIdx = null;
+      state.lastMegaForgedIdx = null;
+      state.megaEventMsg = "";
+      state.hoveredCell = null;
+      if (broadcast && state.opponent === "online" && state.onlineStatus === "connected") {
+        sendNet({ type: "sync", mode: state.mode, fadeLimitMs: state.fadeLimitMs, scores: state.scores, reset: true });
+      }
+      renderAll();
+    }
+
+    // ---------- Move Handling ----------
+    function makeMove(idx, isRemoteOrAI = false) {
+      if (state.winner || state.board[idx] !== null) return;
+      if (!isRemoteOrAI && !canLocalPlayerAct()) return;
+
+      if (!isRemoteOrAI && state.opponent === "online" && state.onlineStatus === "connected") {
+        sendNet({ type: "move", idx });
+      }
+
+      const player = state.turn;
+      const wasSteal = (state.mode === "fade" && state.stolenTargetIdx === idx);
+
+      state.board[idx] = player;
+      state.lastPlacedIdx = idx;
+      state.lastMegaForgedIdx = null;
+      state.megaEventMsg = "";
+      state.stolenTargetIdx = null;
+      if (state.mode === "fade") state.moveOrder[player].push(idx);
+
+      if (state.mode === "mega") {
+        // Mega blocks ALSO count as your pieces to forge new Mega blocks (existing Megas stay locked!)
+        const megaMark = player === "X" ? "MX" : "MO";
+        const owns = (v) => v === player || v === megaMark;
+        const formedLines = LINES_4X4.filter(l => l.cells.includes(idx) && l.cells.every(c => owns(state.board[c])));
+        if (formedLines.length > 0) {
+          const toClear = new Set();
+          for (const l of formedLines) {
+            l.cells.forEach(c => {
+              // Consume only normal marks; keep existing Mega blocks locked!
+              if (state.board[c] === player) toClear.add(c);
+            });
+          }
+          toClear.forEach(c => { state.board[c] = null; });
+          state.board[idx] = megaMark;
+          state.lastMegaForgedIdx = idx;
+          state.megaEventMsg = `${playerLabel(player)} forged a ${player === "X" ? "Blue Mega X" : "Red Mega O"}!`;
+          SFX.megaForge();
+
+          // Check for Mega Tic-Tac-Toe (3 Mega pieces in a row!)
+          const megaWin = LINES_4X4.find(l => l.cells.every(c => state.board[c] === megaMark));
+          if (megaWin) {
+            state.winner = player;
+            state.winLine = megaWin.cells;
+            state.winKind = megaWin.kind;
+            state.scores[player]++;
+            SFX.win();
+            renderAll();
+            return;
+          }
+        } else {
+          if (player === "X") SFX.placeX();
+          else SFX.placeO();
+        }
+
+        // Prevent deadlock if all 16 squares fill without a Mega win
+        if (state.board.every(c => c !== null)) {
+          const hasNormal = state.board.some(c => c === "X" || c === "O");
+          const anyMegaOpen = LINES_4X4.some(l => {
+            const xOpen = l.cells.every(c => state.board[c] !== "MO");
+            const oOpen = l.cells.every(c => state.board[c] !== "MX");
+            return xOpen || oOpen;
+          });
+          if (hasNormal && anyMegaOpen) {
+            for (let i = 0; i < 16; i++) {
+              if (state.board[i] === "X" || state.board[i] === "O") state.board[i] = null;
+            }
+            state.megaEventMsg = "Board refreshed — normal marks cleared, Mega blockers stay locked!";
+          } else {
+            state.winner = "DRAW";
+            state.winKind = "No Mega lines left";
+            state.scores.D++;
+            SFX.draw();
+            renderAll();
+            return;
+          }
+        }
+
+        state.turn = player === "X" ? "O" : "X";
+        renderAll();
+        scheduleAIIfNeeded();
+        return;
+      }
+
+      if (wasSteal) SFX.steal();
+      else if (player === "X") SFX.placeX();
+      else SFX.placeO();
+
+      const res = checkWin(state.board, state.mode);
+      if (res) {
+        state.winner = res.winner;
+        state.winLine = res.cells;
+        state.winKind = res.kind;
+        state.clockActive = false;
+        if (res.winner === "DRAW") { state.scores.D++; SFX.draw(); }
+        else { state.scores[res.winner]++; SFX.win(); }
+        renderAll();
+        return;
+      }
+
+      state.turn = player === "X" ? "O" : "X";
+      if (state.mode === "fade") {
+        state.clockActive = true;
+        state.clockRemainingMs = state.fadeLimitMs;
+        state.lastFrameTs = performance.now();
+        state.lastTickSec = null;
+      }
+
+      renderAll();
+      scheduleAIIfNeeded();
+    }
+
+    function handleFadeTimeout(fromRemote = false) {
+      if (state.winner || state.mode !== "fade") return;
+      if (!fromRemote && state.opponent === "online") {
+        if (state.turn !== state.onlineRole) return; // only active player triggers timeout
+        sendNet({ type: "timeout" });
+      }
+      const slowPlayer = state.turn;
+      const ownMarks = state.moveOrder[slowPlayer];
+      SFX.fadeLoss();
+
+      if (ownMarks.length > 0) {
+        const lostIdx = ownMarks.shift();
+        state.board[lostIdx] = null;
+        state.stolenTargetIdx = lostIdx;
+        state.vanishedCell = { idx: lostIdx, mark: slowPlayer };
+        setTimeout(() => { state.vanishedCell = null; renderBoard(); }, 390);
+      } else {
+        state.stolenTargetIdx = null;
+      }
+
+      state.turn = slowPlayer === "X" ? "O" : "X";
+      state.clockRemainingMs = state.fadeLimitMs;
+      state.lastFrameTs = performance.now();
+      state.lastTickSec = null;
+
+      renderAll();
+      scheduleAIIfNeeded();
+    }
+
+    // ---------- Offline Bot AI (Easy / Medium / Pro) ----------
+    function pickAIMoveMega() {
+      const board = state.board;
+      const empty = [];
+      for (let i = 0; i < 16; i++) if (board[i] === null) empty.push(i);
+      if (empty.length === 0) return -1;
+
+      const diff = state.difficulty;
+      const owns = (v, p) => v === p || v === (p === "X" ? "MX" : "MO");
+      const completesNormal = (idx, p) => {
+        board[idx] = p;
+        const hit = LINES_4X4.some(l => l.cells.includes(idx) && l.cells.every(c => owns(board[c], p)));
+        board[idx] = null;
+        return hit;
+      };
+      const completesMegaWin = (idx, megaMark) => {
+        const prev = board[idx];
+        board[idx] = megaMark;
+        const win = LINES_4X4.some(l => l.cells.every(c => board[c] === megaMark));
+        board[idx] = prev;
+        return win;
+      };
+
+      // 1. Forge Mega O on a square that immediately wins Mega Tic-Tac-Toe!
+      for (const i of empty) {
+        if (completesNormal(i, "O") && completesMegaWin(i, "MO")) return i;
+      }
+      // 2. Block X from forging a Mega-winning MX!
+      if (diff !== "easy") {
+        for (const i of empty) {
+          if (completesNormal(i, "X") && completesMegaWin(i, "MX")) return i;
+        }
+      }
+      // 3. Forge any Mega O (preferring squares aligned with existing MO or blocking MX lines!)
+      const forgeMoves = empty.filter(i => completesNormal(i, "O"));
+      if (forgeMoves.length > 0 && (diff !== "easy" || Math.random() < 0.7)) {
+        let bestF = forgeMoves[0], bestS = -1;
+        for (const i of forgeMoves) {
+          let sc = Math.random();
+          for (const l of LINES_4X4) {
+            if (!l.cells.includes(i)) continue;
+            const mo = l.cells.filter(c => board[c] === "MO").length;
+            const mx = l.cells.filter(c => board[c] === "MX").length;
+            if (mo > 0 && mx === 0) sc += mo * 5;
+            if (mx === 2) sc += 8; // drop Mega O as a blocker!
+          }
+          if (sc > bestS) { bestS = sc; bestF = i; }
+        }
+        return bestF;
+      }
+      // 4. Block X from forging a Mega X
+      const xForgeMoves = empty.filter(i => completesNormal(i, "X"));
+      if (xForgeMoves.length > 0 && Math.random() < (diff === "pro" ? 0.95 : diff === "medium" ? 0.72 : 0.35)) {
+        return xForgeMoves[0];
+      }
+
+      // 5. Build toward O lines (including chaining off existing MO!)
+      const noise = diff === "pro" ? 0.8 : diff === "medium" ? 3.0 : 7.0;
+      const scores = new Map(empty.map(i => [i, Math.random() * noise]));
+      for (const l of LINES_4X4) {
+        const vals = l.cells.map(c => board[c]);
+        const oCnt = vals.filter(v => owns(v, "O")).length;
+        const xCnt = vals.filter(v => owns(v, "X")).length;
+        if (oCnt > 0 && xCnt > 0) continue;
+        const hasMO = vals.some(v => v === "MO");
+        const hasMX = vals.some(v => v === "MX");
+        const w = oCnt === 1 ? (hasMO ? 5.8 : 4.5) : xCnt === 1 ? (hasMX ? 4.4 : 3.2) : 1.2;
+        for (const c of l.cells) if (board[c] === null) scores.set(c, scores.get(c) + w);
+      }
+      // Center 4 squares of 4x4 are super valuable
+      [5, 6, 9, 10].forEach(c => { if (scores.has(c)) scores.set(c, scores.get(c) + 1.5); });
+
+      let best = empty[0], bestScore = -Infinity;
+      for (const [cell, sc] of scores.entries()) if (sc > bestScore) { bestScore = sc; best = cell; }
+      return best;
+    }
+
+    function pickAIMove() {
+      if (state.mode === "mega") return pickAIMoveMega();
+      const board = state.board;
+      const lines = state.mode === "stacked" ? LINES_3D : LINES_2D;
+      const empty = [];
+      for (let i = 0; i < board.length; i++) if (board[i] === null) empty.push(i);
+      if (empty.length === 0) return -1;
+
+      const diff = state.difficulty;
+      const blockChance = diff === "easy" ? 0.45 : diff === "medium" ? 0.82 : 1.0;
+      const winChance = diff === "easy" ? 0.65 : 1.0;
+
+      // 1. Immediate win for O
+      if (Math.random() < winChance) {
+        for (const i of empty) {
+          board[i] = "O";
+          const win = lines.some(l => l.cells.every(c => board[c] === "O"));
+          board[i] = null;
+          if (win) return i;
+        }
+      }
+
+      // 2. Block immediate win for X
+      if (Math.random() < blockChance) {
+        for (const i of empty) {
+          board[i] = "X";
+          const win = lines.some(l => l.cells.every(c => board[c] === "X"));
+          board[i] = null;
+          if (win) return i;
+        }
+      }
+
+      // Easy mode occasionally picks a random open cubie
+      if (diff === "easy" && Math.random() < 0.55) {
+        return empty[Math.floor(Math.random() * empty.length)];
+      }
+
+      // Fade steal
+      if (state.mode === "fade" && state.stolenTargetIdx !== null && board[state.stolenTargetIdx] === null) {
+        if (Math.random() < (diff === "pro" ? 0.88 : 0.6)) return state.stolenTargetIdx;
+      }
+
+      // 3. Heuristic line scoring
+      const noise = diff === "pro" ? 0.6 : diff === "medium" ? 3.5 : 8.0;
+      const scores = new Map(empty.map(i => [i, Math.random() * noise]));
+      for (const line of lines) {
+        let oCount = 0, xCount = 0;
+        for (const c of line.cells) {
+          if (board[c] === "O") oCount++;
+          else if (board[c] === "X") xCount++;
+        }
+        if (oCount > 0 && xCount > 0) continue;
+        const weight = oCount === 1 ? 5.5 : xCount === 1 ? 4.2 : 1.4;
+        for (const c of line.cells) if (board[c] === null) scores.set(c, scores.get(c) + weight);
+      }
+
+      const centerIdx = state.mode === "stacked" ? 13 : 4;
+      if (scores.has(centerIdx) && diff !== "easy") {
+        scores.set(centerIdx, scores.get(centerIdx) + (diff === "pro" ? 3.5 : 1.2));
+      }
+
+      let best = empty[0], bestScore = -Infinity;
+      for (const [cell, sc] of scores.entries()) {
+        if (sc > bestScore) { bestScore = sc; best = cell; }
+      }
+      return best;
+    }
+
+    function scheduleAIIfNeeded() {
+      clearPendingAI();
+      if (!state.vsAI || state.winner || state.turn !== "O") return;
+
+      let delay = state.mode === "fade"
+        ? Math.min(state.fadeLimitMs * 0.45, 500 + Math.random() * 700)
+        : 400 + Math.random() * 240;
+
+      state.aiPending = setTimeout(() => {
+        state.aiPending = null;
+        if (state.winner || state.turn !== "O") return;
+        const move = pickAIMove();
+        if (move !== -1) makeMove(move, true);
+      }, delay);
+    }
+
+    // ---------- Fade Loop ----------
+    function tickLoop(now) {
+      if (state.mode === "stacked" && state.stack3DView && state.autoSpin) {
+        state.yawDeg = (state.yawDeg + 0.45) % 360;
+        const svg = document.getElementById("rubik-svg");
+        if (svg) drawRubiksSVG(svg);
+      }
+      if (state.mode === "fade" && state.clockActive && !state.winner) {
+        if (state.lastFrameTs === null) state.lastFrameTs = now;
+        const dt = now - state.lastFrameTs;
+        state.lastFrameTs = now;
+        state.clockRemainingMs = Math.max(0, state.clockRemainingMs - dt);
+        updateFadeVisuals();
+
+        const secLeft = Math.ceil(state.clockRemainingMs / 1000);
+        if (state.clockRemainingMs <= 1200 && state.clockRemainingMs > 0 && secLeft !== state.lastTickSec) {
+          state.lastTickSec = secLeft;
+          SFX.tick();
+        }
+        if (state.clockRemainingMs <= 0) handleFadeTimeout();
+      }
+      requestAnimationFrame(tickLoop);
+    }
+
+    function updateFadeVisuals() {
+      const pct = Math.max(0, Math.min(1, state.clockRemainingMs / state.fadeLimitMs));
+      fadeClockReadout.textContent = (state.clockRemainingMs / 1000).toFixed(1) + "s";
+      fadeClockBar.style.width = (pct * 100).toFixed(1) + "%";
+
+      let barColor = markColor(state.turn);
+      if (pct < 0.28) barColor = "var(--error)";
+      else if (pct < 0.55) barColor = "var(--warning)";
+      fadeClockBar.style.backgroundColor = barColor;
+
+      const endangeredIdx = state.moveOrder[state.turn]?.[0];
+      if (endangeredIdx !== undefined) {
+        const markEl = boardStage.querySelector(`[data-cell-mark="${endangeredIdx}"]`);
+        const miniBar = boardStage.querySelector(`[data-cell-bar="${endangeredIdx}"]`);
+        if (markEl) {
+          markEl.style.opacity = (0.18 + 0.82 * pct).toFixed(2);
+          markEl.style.color = pct < 0.35 ? "var(--error)" : pct < 0.6 ? "var(--warning)" : markColor(state.turn);
+        }
+        if (miniBar) {
+          miniBar.style.width = (pct * 100).toFixed(1) + "%";
+          miniBar.style.backgroundColor = barColor;
+        }
+      }
+    }
+
+    // ---------- 3D Rubik's Cube Engine (27 Depth-Sorted Cubies) ----------
+    function projectPoint3D(x, y, z, yawDeg, pitchDeg) {
+      const yaw = (yawDeg * Math.PI) / 180;
+      const pitch = (pitchDeg * Math.PI) / 180;
+
+      // Rotate around vertical Z axis (yaw)
+      const x1 = x * Math.cos(yaw) - y * Math.sin(yaw);
+      const y1 = x * Math.sin(yaw) + y * Math.cos(yaw);
+
+      // Rotate around horizontal X axis (pitch)
+      const sy = y1 * Math.sin(pitch) - z * Math.cos(pitch);
+      const depth = y1 * Math.cos(pitch) + z * Math.sin(pitch);
+
+      // Subtle perspective foreshortening so it genuinely looks like a 3D Rubik's Cube!
+      const camDist = 14;
+      const persp = camDist / (camDist - depth);
+      const scale = 58 - state.explode * 10; // zoom out smoothly as cube explodes
+      const cx = 230;
+      const cy = 200;
+
+      return {
+        x: cx + x1 * scale * persp,
+        y: cy + sy * scale * persp,
+        depth
+      };
+    }
+
+    function cubieWorldCenter(c, r, l) {
+      const xyStep = 1.0 + state.explode * 0.18;
+      const zStep = 1.0 + state.explode * 1.15;
+      return {
+        x: (c - 1) * xyStep,
+        y: (r - 1) * xyStep,
+        z: (1 - l) * zStep // l=0 TOP (+z), l=1 MID (0), l=2 BOT (-z)
+      };
+    }
+
+    function svgEl(tag, attrs = {}, parent = null) {
+      const node = document.createElementNS(SVG_NS, tag);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+      if (parent) parent.appendChild(node);
+      return node;
+    }
+
+    // 6 faces of a unit cube around (cx,cy,cz) with half-size h
+    const FACE_DEFS = [
+      { name: "top",   n: [0, 0, 1],  verts: [[-1,-1, 1],[ 1,-1, 1],[ 1, 1, 1],[-1, 1, 1]], shade: 1.0 },
+      { name: "bot",   n: [0, 0,-1],  verts: [[-1,-1,-1],[ 1,-1,-1],[ 1, 1,-1],[-1, 1,-1]], shade: 0.55 },
+      { name: "right", n: [1, 0, 0],  verts: [[ 1,-1, 1],[ 1, 1, 1],[ 1, 1,-1],[ 1,-1,-1]], shade: 0.82 },
+      { name: "left",  n: [-1,0, 0],  verts: [[-1,-1, 1],[-1, 1, 1],[-1, 1,-1],[-1,-1,-1]], shade: 0.72 },
+      { name: "front", n: [0, 1, 0],  verts: [[-1, 1, 1],[ 1, 1, 1],[ 1, 1,-1],[-1, 1,-1]], shade: 0.65 },
+      { name: "back",  n: [0,-1, 0],  verts: [[-1,-1, 1],[ 1,-1, 1],[ 1,-1,-1],[-1,-1,-1]], shade: 0.60 }
+    ];
+
+    let rubikDragState = { dragging: false, wasDragging: false, startX: 0, startY: 0, startYaw: -34, startPitch: 26 };
+
+    function renderBoardRubiks3D() {
+      let svg = document.getElementById("rubik-svg");
+      let picker = document.getElementById("rubik-picker");
+      if (!svg || !picker) {
+        boardStage.innerHTML = "";
+        const layout = document.createElement("div");
+        layout.className = "grid grid-cols-1 md:grid-cols-[1.25fr_0.95fr] gap-4 items-center w-full";
+
+        // Left: Smooth 360° Draggable 3D Rubik's Cube
+        const leftCol = document.createElement("div");
+        leftCol.className = "flex flex-col items-center gap-1.5";
+
+        svg = svgEl("svg", {
+          id: "rubik-svg",
+          viewBox: "0 0 460 390",
+          class: "w-full max-w-[420px] h-auto select-none touch-none cursor-grab active:cursor-grabbing",
+          role: "img",
+          "aria-label": "Interactive 3x3x3 Rubik's Cube Tic-Tac-Toe"
+        });
+
+        svg.addEventListener("pointerdown", (e) => {
+          rubikDragState.dragging = true;
+          rubikDragState.wasDragging = false;
+          rubikDragState.startX = e.clientX;
+          rubikDragState.startY = e.clientY;
+          rubikDragState.startYaw = state.yawDeg;
+          rubikDragState.startPitch = state.pitchDeg;
+          try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+        });
+
+        svg.addEventListener("pointermove", (e) => {
+          if (!rubikDragState.dragging) return;
+          const dx = e.clientX - rubikDragState.startX;
+          const dy = e.clientY - rubikDragState.startY;
+          if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+            rubikDragState.wasDragging = true;
+            if (state.autoSpin) { state.autoSpin = false; renderChrome(); }
+            state.yawDeg = ((rubikDragState.startYaw + dx * 0.65) % 360 + 360) % 360;
+            state.pitchDeg = Math.max(-55, Math.min(72, rubikDragState.startPitch + dy * 0.48));
+            drawRubiksSVG(svg);
+          }
+        });
+
+        const endDrag = () => {
+          rubikDragState.dragging = false;
+          setTimeout(() => { rubikDragState.wasDragging = false; }, 40);
+        };
+        svg.addEventListener("pointerup", endDrag);
+        svg.addEventListener("pointercancel", endDrag);
+
+        leftCol.appendChild(svg);
+
+        const legend = document.createElement("div");
+        legend.id = "rubik-legend";
+        legend.className = "text-xs text-[var(--muted-foreground)] text-center";
+        legend.textContent = "Drag cube to spin 360° · Hover or click any floor square →";
+        leftCol.appendChild(legend);
+        layout.appendChild(leftCol);
+
+        // Right: Effortless 3-Floor Clickable Picker (linked live to the 3D cube!)
+        picker = document.createElement("div");
+        picker.id = "rubik-picker";
+        picker.className = "grid grid-cols-3 md:grid-cols-1 gap-2.5 w-full";
+        layout.appendChild(picker);
+
+        boardStage.appendChild(layout);
+      }
+      drawRubiksSVG(svg);
+      renderLinkedPicker(picker, svg);
+    }
+
+    function renderLinkedPicker(picker, svg) {
+      picker.innerHTML = "";
+      const floorMeta = [
+        { idx: 0, name: "TOP", sub: "Floor 3", color: "var(--chart-1)" },
+        { idx: 1, name: "MID", sub: "Floor 2", color: "var(--chart-3)" },
+        { idx: 2, name: "BOT", sub: "Floor 1", color: "var(--chart-4)" }
+      ];
+      const threats = state.radarOn ? getThreats3D() : [];
+      const threatMap = new Map();
+      for (const t of threats) {
+        const isDanger = t.player !== state.turn;
+        if (!threatMap.has(t.target) || isDanger) threatMap.set(t.target, isDanger ? "var(--error)" : "var(--success)");
+      }
+
+      for (const fl of floorMeta) {
+        const card = document.createElement("div");
+        card.className = "rounded-lg border bg-[var(--background)] p-2 flex flex-col md:flex-row items-center gap-2";
+        card.style.borderColor = (state.focusFloor === fl.idx) ? fl.color : "var(--card-border)";
+
+        const title = document.createElement("div");
+        title.className = "md:w-12 text-center md:text-left shrink-0";
+        title.innerHTML = `<div class="text-xs font-extrabold tracking-wider" style="color: ${fl.color}">${fl.name}</div><div class="text-[11px] text-[var(--muted-foreground)] hidden md:block">${fl.sub}</div>`;
+        card.appendChild(title);
+
+        const grid = document.createElement("div");
+        grid.className = "grid grid-cols-3 gap-1 w-full max-w-[132px]";
+
+        for (let rc = 0; rc < 9; rc++) {
+          const cellIdx = fl.idx * 9 + rc;
+          const r = Math.floor(rc / 3);
+          const c = rc % 3;
+          const val = state.board[cellIdx];
+          const isWin = state.winLine.includes(cellIdx);
+          const threatCol = threatMap.get(cellIdx);
+          const canClick = !val && canLocalPlayerAct();
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.disabled = !canClick;
+          btn.dataset.pickerCell = String(cellIdx);
+          btn.className = [
+            "aspect-square rounded border flex items-center justify-center text-sm font-black transition-all select-none bg-[var(--card)]",
+            isWin ? "win-cell border-2 border-[var(--primary)]" : "border-[var(--card-border)]",
+            canClick ? "hover:border-[var(--primary)] cursor-pointer active:scale-95" : "cursor-default"
+          ].join(" ");
+
+          if (isWin) btn.style.backgroundColor = "color-mix(in srgb, var(--primary) 20%, var(--card))";
+          else if (threatCol && !val) {
+            btn.style.borderColor = threatCol;
+            btn.style.backgroundColor = `color-mix(in srgb, ${threatCol} 18%, var(--card))`;
+          }
+
+          if (val) {
+            btn.textContent = val;
+            btn.style.color = markColor(val);
+          } else if (cellIdx === 13) {
+            btn.innerHTML = `<span class="text-[10px]" style="color: var(--chart-3)">●</span>`;
+          }
+
+          btn.addEventListener("mouseenter", () => {
+            state.hoveredCell = cellIdx;
+            updateRubiksHoverLaser(svg, r, c, fl.idx);
+          });
+          btn.addEventListener("mouseleave", () => {
+            if (state.hoveredCell === cellIdx) {
+              state.hoveredCell = null;
+              updateRubiksHoverLaser(svg, null, null, null);
+            }
+          });
+          btn.addEventListener("click", () => makeMove(cellIdx));
+          grid.appendChild(btn);
+        }
+
+        card.appendChild(grid);
+        picker.appendChild(card);
+      }
+    }
+
+    function drawRubiksSVG(svg) {
+      svg.innerHTML = "";
+      const threats = state.radarOn ? getThreats3D() : [];
+      const oppThreats = threats.filter(t => t.player !== state.turn);
+      const ownThreats = threats.filter(t => t.player === state.turn);
+      const threatTargetMap = new Map();
+      for (const t of ownThreats) threatTargetMap.set(t.target, { color: "var(--success)", kind: "WIN" });
+      for (const t of oppThreats) threatTargetMap.set(t.target, { color: "var(--error)", kind: "BLOCK" });
+
+      const yaw = state.yawDeg;
+      const pitch = state.pitchDeg;
+      const floorAccent = ["var(--chart-1)", "var(--chart-3)", "var(--chart-4)"];
+      const floorNames = ["TOP", "MID", "BOT"];
+
+      const xyBound = (1.0 + state.explode * 0.18) + 0.48;
+      const zBound = (1.0 + state.explode * 1.15) + 0.48;
+      const cageVerts = [
+        [-xyBound,-xyBound, zBound],[ xyBound,-xyBound, zBound],[ xyBound, xyBound, zBound],[-xyBound, xyBound, zBound],
+        [-xyBound,-xyBound,-zBound],[ xyBound,-xyBound,-zBound],[ xyBound, xyBound,-zBound],[-xyBound, xyBound,-zBound]
+      ].map(([x,y,z]) => projectPoint3D(x, y, z, yaw, pitch));
+
+      const cageG = svgEl("g", { opacity: "0.35", "pointer-events": "none" }, svg);
+      for (const [a, b] of [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]]) {
+        svgEl("line", {
+          x1: cageVerts[a].x, y1: cageVerts[a].y,
+          x2: cageVerts[b].x, y2: cageVerts[b].y,
+          stroke: "var(--border)", "stroke-width": "1.3",
+          "stroke-dasharray": a < 4 && b >= 4 ? "3 3" : "none"
+        }, cageG);
+      }
+
+      for (let l = 0; l < 3; l++) {
+        const z = cubieWorldCenter(1, 1, l).z;
+        const leftRef = projectPoint3D(-xyBound - 0.35, 0, z, yaw, pitch);
+        const yPos = Math.max(26, Math.min(378, leftRef.y));
+        const tag = svgEl("text", {
+          x: "16", y: yPos + 4, fill: floorAccent[l],
+          opacity: (state.focusFloor === null || state.focusFloor === l) ? "1" : "0.3",
+          "font-size": "12", "font-weight": "800", "letter-spacing": "0.05em",
+          "pointer-events": "none"
+        }, svg);
+        tag.textContent = floorNames[l];
+      }
+
+      const half = 0.40 - state.explode * 0.05;
+      const cubies = [];
+      for (let l = 0; l < 3; l++) {
+        for (let r = 0; r < 3; r++) {
+          for (let c = 0; c < 3; c++) {
+            const idx = l * 9 + r * 3 + c;
+            const wc = cubieWorldCenter(c, r, l);
+            const proj = projectPoint3D(wc.x, wc.y, wc.z, yaw, pitch);
+            cubies.push({ idx, l, r, c, wc, proj });
+          }
+        }
+      }
+      cubies.sort((a, b) => a.proj.depth - b.proj.depth);
+
+      const cubiesG = svgEl("g", {}, svg);
+      for (const cb of cubies) {
+        const val = state.board[cb.idx];
+        const isWin = state.winLine.includes(cb.idx);
+        const isCenter = cb.idx === 13;
+        const threat = threatTargetMap.get(cb.idx);
+        const accent = floorAccent[cb.l];
+        const floorDimmed = state.focusFloor !== null && state.focusFloor !== cb.l;
+        const canClick = !floorDimmed && !val && canLocalPlayerAct();
+
+        const g = svgEl("g", {
+          class: "cubie-hit" + (canClick ? " cursor-pointer" : " cursor-default"),
+          opacity: floorDimmed ? "0.14" : "1",
+          "pointer-events": floorDimmed ? "none" : "auto",
+          "data-cubie": cb.idx
+        }, cubiesG);
+
+        const visibleFaces = FACE_DEFS.map(fd => {
+          const fProj = projectPoint3D(cb.wc.x + fd.n[0] * half, cb.wc.y + fd.n[1] * half, cb.wc.z + fd.n[2] * half, yaw, pitch);
+          const pts = fd.verts.map(([vx, vy, vz]) =>
+            projectPoint3D(cb.wc.x + vx * half, cb.wc.y + vy * half, cb.wc.z + vz * half, yaw, pitch)
+          );
+          return { ...fd, depth: fProj.depth, pts };
+        }).filter(f => f.depth > cb.proj.depth).sort((a, b) => a.depth - b.depth);
+
+        // Crystal-clear glass for empty cubies so inner cubies stay visible!
+        let baseColor = accent;
+        let baseAlpha = isCenter ? 0.20 : 0.05;
+        let strokeColor = accent;
+        let strokeAlpha = isCenter ? 0.85 : 0.42;
+        let strokeW = isCenter ? 1.5 : 1.0;
+
+        if (val) {
+          baseColor = markColor(val);
+          baseAlpha = isWin ? 0.80 : 0.56;
+          strokeColor = markColor(val);
+          strokeAlpha = 1.0;
+          strokeW = isWin ? 2.4 : 1.7;
+        } else if (threat) {
+          baseColor = threat.color;
+          baseAlpha = 0.34;
+          strokeColor = threat.color;
+          strokeAlpha = 0.95;
+          strokeW = 1.8;
+        }
+
+        for (const f of visibleFaces) {
+          svgEl("polygon", {
+            points: f.pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" "),
+            fill: baseColor,
+            "fill-opacity": (baseAlpha * f.shade).toFixed(2),
+            stroke: strokeColor,
+            "stroke-opacity": strokeAlpha,
+            "stroke-width": strokeW,
+            "stroke-linejoin": "round"
+          }, g);
+        }
+
+        if (isCenter && !val && !threat) {
+          svgEl("circle", {
+            cx: cb.proj.x, cy: cb.proj.y, r: "4.5",
+            fill: "var(--chart-3)", "fill-opacity": "0.7",
+            stroke: "var(--foreground)", "stroke-width": "1",
+            "pointer-events": "none"
+          }, g);
+        }
+
+        if (threat && !val) {
+          svgEl("circle", {
+            cx: cb.proj.x, cy: cb.proj.y, r: "8",
+            fill: "none", stroke: threat.color,
+            "stroke-width": "2.2", "stroke-dasharray": "3 2",
+            "pointer-events": "none"
+          }, g);
+        }
+
+        if (val) {
+          const txt = svgEl("text", {
+            x: cb.proj.x, y: cb.proj.y + 6,
+            "text-anchor": "middle",
+            fill: "var(--foreground)",
+            stroke: "var(--background)",
+            "stroke-width": "3",
+            "paint-order": "stroke",
+            "font-size": isWin ? "21" : "17",
+            "font-weight": "900",
+            "pointer-events": "none"
+          }, g);
+          txt.textContent = val;
+        }
+
+        g.addEventListener("mouseenter", () => {
+          if (rubikDragState.dragging) return;
+          state.hoveredCell = cb.idx;
+          updateRubiksHoverLaser(svg, cb.r, cb.c, cb.l);
+        });
+        g.addEventListener("mouseleave", () => {
+          if (state.hoveredCell === cb.idx) {
+            state.hoveredCell = null;
+            updateRubiksHoverLaser(svg, null, null, null);
+          }
+        });
+        g.addEventListener("click", () => {
+          if (rubikDragState.wasDragging || floorDimmed) return;
+          makeMove(cb.idx);
+        });
+      }
+
+      if (threats.length > 0) {
+        const radarG = svgEl("g", { "pointer-events": "none" }, svg);
+        for (const t of threats) {
+          const isDanger = t.player !== state.turn;
+          const col = isDanger ? "var(--error)" : "var(--success)";
+          const pts = t.cells.map(i => {
+            const { l, r, c } = decode3D(i);
+            const wc = cubieWorldCenter(c, r, l);
+            return projectPoint3D(wc.x, wc.y, wc.z, yaw, pitch);
+          });
+          svgEl("polyline", {
+            points: pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" "),
+            fill: "none", stroke: col,
+            "stroke-width": isDanger ? "3" : "2.4",
+            "stroke-dasharray": "7 4",
+            opacity: isDanger ? "0.95" : "0.8",
+            class: "radar-beam-3d"
+          }, radarG);
+        }
+      }
+
+      if (state.winner && state.winner !== "DRAW" && state.winLine.length === 3) {
+        const winG = svgEl("g", { "pointer-events": "none" }, svg);
+        const col = markColor(state.winner);
+        const pts = state.winLine.map(i => {
+          const { l, r, c } = decode3D(i);
+          const wc = cubieWorldCenter(c, r, l);
+          return projectPoint3D(wc.x, wc.y, wc.z, yaw, pitch);
+        });
+        svgEl("polyline", {
+          points: pts.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" "),
+          fill: "none", stroke: col,
+          "stroke-width": "6", "stroke-linecap": "round", "stroke-linejoin": "round",
+          class: "win-beam-3d"
+        }, winG);
+        for (const p of pts) {
+          svgEl("circle", {
+            cx: p.x, cy: p.y, r: "14",
+            fill: "none", stroke: col, "stroke-width": "2.6",
+            class: "win-beam-3d"
+          }, winG);
+        }
+      }
+
+      svgEl("g", { id: "rubik-hover-laser", "pointer-events": "none" }, svg);
+
+      const legend = document.getElementById("rubik-legend");
+      if (legend) {
+        legend.innerHTML = `<span>Drag cube to spin 360°</span> · <span>Click any floor square →</span>`;
+      }
+    }
+
+    function updateRubiksHoverLaser(svg, r, c, activeLayer) {
+      const g = svg.querySelector("#rubik-hover-laser");
+      if (!g) return;
+      g.innerHTML = "";
+      if (r === null || c === null || state.winner) return;
+
+      const yaw = state.yawDeg;
+      const pitch = state.pitchDeg;
+
+      // 3D orthogonal sight-lines (Vertical Stack + Row + Column on active floor) for pure spatial clarity
+      const vPts = [0, 1, 2].map(l => {
+        const wc = cubieWorldCenter(c, r, l);
+        return projectPoint3D(wc.x, wc.y, wc.z, yaw, pitch);
+      });
+      const rStart = projectPoint3D(cubieWorldCenter(0, r, activeLayer).x, cubieWorldCenter(0, r, activeLayer).y, cubieWorldCenter(0, r, activeLayer).z, yaw, pitch);
+      const rEnd   = projectPoint3D(cubieWorldCenter(2, r, activeLayer).x, cubieWorldCenter(2, r, activeLayer).y, cubieWorldCenter(2, r, activeLayer).z, yaw, pitch);
+      const cStart = projectPoint3D(cubieWorldCenter(c, 0, activeLayer).x, cubieWorldCenter(c, 0, activeLayer).y, cubieWorldCenter(c, 0, activeLayer).z, yaw, pitch);
+      const cEnd   = projectPoint3D(cubieWorldCenter(c, 2, activeLayer).x, cubieWorldCenter(c, 2, activeLayer).y, cubieWorldCenter(c, 2, activeLayer).z, yaw, pitch);
+
+      svgEl("line", { x1: rStart.x, y1: rStart.y, x2: rEnd.x, y2: rEnd.y, stroke: "var(--muted-foreground)", "stroke-width": "1.3", "stroke-dasharray": "3 3", opacity: "0.5" }, g);
+      svgEl("line", { x1: cStart.x, y1: cStart.y, x2: cEnd.x, y2: cEnd.y, stroke: "var(--muted-foreground)", "stroke-width": "1.3", "stroke-dasharray": "3 3", opacity: "0.5" }, g);
+      svgEl("line", { x1: vPts[0].x, y1: vPts[0].y, x2: vPts[2].x, y2: vPts[2].y, stroke: "var(--primary)", "stroke-width": "2.2", "stroke-dasharray": "5 3", opacity: "0.85" }, g);
+
+      vPts.forEach((p, l) => {
+        svgEl("circle", {
+          cx: p.x, cy: p.y,
+          r: l === activeLayer ? "12" : "5",
+          fill: l === activeLayer ? "var(--warning)" : "none",
+          "fill-opacity": l === activeLayer ? "0.45" : "0",
+          stroke: l === activeLayer ? "var(--warning)" : "var(--primary)",
+          "stroke-width": l === activeLayer ? "2.8" : "1.5"
+        }, g);
+      });
+    }
+
+    // ---------- Flat Trio View ----------
+    function renderBoardStackedFlat() {
+      const threats = state.radarOn ? getThreats3D() : [];
+      const threatTargetMap = new Map();
+      for (const t of threats) {
+        const isDanger = t.player !== state.turn;
+        if (!threatTargetMap.has(t.target) || isDanger) {
+          threatTargetMap.set(t.target, isDanger ? "var(--error)" : "var(--success)");
+        }
+      }
+
+      const layerMeta = [
+        { idx: 0, name: "TOP", sub: "Floor 3", color: "var(--chart-1)" },
+        { idx: 1, name: "MID", sub: "Floor 2", color: "var(--chart-3)" },
+        { idx: 2, name: "BOT", sub: "Floor 1", color: "var(--chart-4)" }
+      ];
+
+      const wrapper = document.createElement("div");
+      wrapper.className = "grid grid-cols-1 sm:grid-cols-3 gap-4 w-full";
+
+      for (const layer of layerMeta) {
+        const block = document.createElement("div");
+        block.className = "flex flex-col items-center gap-2";
+
+        const badge = document.createElement("div");
+        badge.className = "flex items-center justify-between w-full max-w-[192px] px-1";
+        badge.innerHTML = `<span class="text-xs font-bold tracking-wider" style="color: ${layer.color}">${layer.name}</span><span class="text-xs text-[var(--muted-foreground)]">${layer.sub}</span>`;
+        block.appendChild(badge);
+
+        const plate = document.createElement("div");
+        plate.className = "grid grid-cols-3 gap-1.5 p-2 rounded-xl border-2 bg-[var(--background)] w-full max-w-[192px]";
+        plate.style.borderColor = layer.color;
+
+        for (let rc = 0; rc < 9; rc++) {
+          const cellIdx = layer.idx * 9 + rc;
+          const val = state.board[cellIdx];
+          const isWin = state.winLine.includes(cellIdx);
+          const threatCol = threatTargetMap.get(cellIdx);
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.dataset.rc = String(rc);
+          btn.dataset.cellIdx = String(cellIdx);
+          btn.disabled = Boolean(val || !canLocalPlayerAct());
+          btn.className = [
+            "aspect-square rounded-lg border flex items-center justify-center text-2xl font-black transition-all select-none bg-[var(--card)]",
+            isWin ? "win-cell border-2 border-[var(--primary)]" : "border-[var(--card-border)]",
+            !val && canLocalPlayerAct()
+              ? "hover:border-[var(--primary)] cursor-pointer"
+              : "cursor-default"
+          ].join(" ");
+
+          if (isWin) btn.style.backgroundColor = "color-mix(in srgb, var(--primary) 18%, var(--card))";
+          else if (threatCol && !val) {
+            btn.style.borderColor = threatCol;
+            btn.style.backgroundColor = `color-mix(in srgb, ${threatCol} 16%, var(--card))`;
+          }
+
+          if (val) {
+            const span = document.createElement("span");
+            span.textContent = val;
+            span.className = state.lastPlacedIdx === cellIdx ? "mark-pop" : "";
+            span.style.color = markColor(val);
+            btn.appendChild(span);
+          } else if (cellIdx === 13 && !threatCol) {
+            btn.innerHTML = `<span class="text-xs opacity-60" style="color: var(--chart-3)">●</span>`;
+          }
+
+          btn.addEventListener("mouseenter", () => setFlatHoveredCol(rc));
+          btn.addEventListener("mouseleave", () => setFlatHoveredCol(null));
+          btn.addEventListener("click", () => makeMove(cellIdx));
+          plate.appendChild(btn);
+        }
+
+        block.appendChild(plate);
+        wrapper.appendChild(block);
+      }
+
+      boardStage.appendChild(wrapper);
+    }
+
+    function setFlatHoveredCol(rc) {
+      if (state.winner) return;
+      boardStage.querySelectorAll("button[data-rc]").forEach(btn => {
+        const idx = Number(btn.dataset.cellIdx);
+        if (state.winLine.includes(idx)) return;
+        const match = rc !== null && Number(btn.dataset.rc) === rc;
+        btn.style.outline = match ? "2px solid var(--primary)" : "";
+      });
+    }
+
+    // ---------- 4x4 Mega Board ----------
+    function renderBoardMega() {
+      const wrap = document.createElement("div");
+      wrap.className = "flex flex-col items-center gap-3 w-full";
+
+      const mxCount = state.board.filter(v => v === "MX").length;
+      const moCount = state.board.filter(v => v === "MO").length;
+
+      const bar = document.createElement("div");
+      bar.className = "flex flex-wrap items-center justify-center gap-3 text-xs font-mono";
+      bar.innerHTML = `
+        <span class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)]">
+          <strong style="color: var(--chart-1)">Blue Mega X:</strong> ${mxCount}
+        </span>
+        <span class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)]">
+          <strong style="color: var(--error)">Red Mega O:</strong> ${moCount}
+        </span>
+        <span class="text-[var(--muted-foreground)]">Win: 3 Mega in a row</span>
+      `;
+      wrap.appendChild(bar);
+
+      const grid = document.createElement("div");
+      grid.className = "grid grid-cols-4 gap-2 w-full max-w-[330px]";
+
+      for (let i = 0; i < 16; i++) {
+        const val = state.board[i];
+        const isWin = state.winLine.includes(i);
+        const isMegaX = val === "MX";
+        const isMegaO = val === "MO";
+        const isMega = isMegaX || isMegaO;
+        const canClick = !val && !state.winner && !(state.vsAI && state.turn === "O");
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.disabled = !canClick;
+        btn.className = [
+          "relative aspect-square rounded-xl border-2 flex flex-col items-center justify-center transition-all select-none",
+          isWin ? "win-cell" : "",
+          state.lastMegaForgedIdx === i ? "mega-forge" : "",
+          canClick ? "hover:border-[var(--primary)] cursor-pointer active:scale-95 bg-[var(--background)] border-[var(--border)]" : "cursor-default"
+        ].join(" ");
+
+        if (isMegaX) {
+          btn.style.backgroundColor = "color-mix(in srgb, var(--chart-1) 28%, var(--background))";
+          btn.style.borderColor = "var(--chart-1)";
+          btn.style.boxShadow = isWin ? "0 0 14px var(--chart-1)" : "inset 0 0 0 1px var(--chart-1)";
+          btn.innerHTML = `<span class="text-3xl font-black leading-none" style="color: var(--chart-1)">X</span><span class="text-[10px] font-extrabold tracking-widest mt-0.5" style="color: var(--chart-1)">MEGA</span>`;
+        } else if (isMegaO) {
+          btn.style.backgroundColor = "color-mix(in srgb, var(--error) 28%, var(--background))";
+          btn.style.borderColor = "var(--error)";
+          btn.style.boxShadow = isWin ? "0 0 14px var(--error)" : "inset 0 0 0 1px var(--error)";
+          btn.innerHTML = `<span class="text-3xl font-black leading-none" style="color: var(--error)">O</span><span class="text-[10px] font-extrabold tracking-widest mt-0.5" style="color: var(--error)">MEGA</span>`;
+        } else if (val) {
+          btn.classList.add("bg-[var(--background)]", "border-[var(--border)]");
+          const span = document.createElement("span");
+          span.textContent = val;
+          span.className = "text-3xl font-bold leading-none opacity-85" + (state.lastPlacedIdx === i ? " mark-pop" : "");
+          span.style.color = val === "X" ? "var(--chart-1)" : "var(--chart-2)";
+          btn.appendChild(span);
+        }
+
+        btn.addEventListener("click", () => makeMove(i));
+        grid.appendChild(btn);
+      }
+
+      wrap.appendChild(grid);
+      boardStage.appendChild(wrap);
+    }
+
+    // ---------- 2D Board (Fade & Classic) ----------
+    function renderBoard2D() {
+      const endangeredIdx = (state.mode === "fade" && state.clockActive && !state.winner)
+        ? state.moveOrder[state.turn]?.[0]
+        : -1;
+
+      const grid = document.createElement("div");
+      grid.className = "grid grid-cols-3 gap-2.5 w-full max-w-[290px]";
+
+      for (let i = 0; i < 9; i++) {
+        const val = state.board[i];
+        const isWin = state.winLine.includes(i);
+        const isStealTarget = state.mode === "fade" && state.stolenTargetIdx === i && !val && !state.winner;
+        const isEndangered = i === endangeredIdx && val === state.turn;
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.disabled = Boolean(val || !canLocalPlayerAct());
+        btn.className = [
+          "relative aspect-square rounded-xl border-2 flex flex-col items-center justify-center transition-all select-none",
+          "bg-[var(--background)]",
+          isWin ? "win-cell border-[var(--primary)]" : "border-[var(--border)]",
+          !val && canLocalPlayerAct()
+            ? "hover:border-[var(--primary)] cursor-pointer active:scale-95"
+            : "cursor-default",
+          isStealTarget ? "steal-ring" : ""
+        ].join(" ");
+
+        if (isWin) btn.style.backgroundColor = "color-mix(in srgb, var(--primary) 14%, var(--background))";
+
+        if (val) {
+          const span = document.createElement("span");
+          span.setAttribute("data-cell-mark", String(i));
+          span.textContent = val;
+          span.className = "text-4xl font-black leading-none" + (state.lastPlacedIdx === i ? " mark-pop" : "");
+          span.style.color = markColor(val);
+          btn.appendChild(span);
+
+          if (isEndangered) {
+            const track = document.createElement("div");
+            track.className = "absolute bottom-2 left-3 right-3 h-1.5 rounded-full bg-[var(--card)] overflow-hidden";
+            const fill = document.createElement("div");
+            fill.setAttribute("data-cell-bar", String(i));
+            fill.className = "h-full rounded-full";
+            fill.style.width = "100%";
+            fill.style.backgroundColor = markColor(val);
+            track.appendChild(fill);
+            btn.appendChild(track);
+          }
+        } else if (state.vanishedCell && state.vanishedCell.idx === i) {
+          const ghost = document.createElement("span");
+          ghost.textContent = state.vanishedCell.mark;
+          ghost.className = "text-4xl font-black leading-none vanish-ghost";
+          ghost.style.color = "var(--error)";
+          btn.appendChild(ghost);
+        } else if (isStealTarget) {
+          const tag = document.createElement("span");
+          tag.textContent = "STEAL!";
+          tag.className = "text-xs font-extrabold tracking-wide";
+          tag.style.color = "var(--error)";
+          btn.appendChild(tag);
+        }
+
+        btn.addEventListener("click", () => makeMove(i));
+        grid.appendChild(btn);
+      }
+
+      boardStage.appendChild(grid);
+      if (state.mode === "fade" && state.clockActive && !state.winner) updateFadeVisuals();
+    }
+
+    function renderChrome() {
+      document.querySelectorAll(".mode-tab").forEach(btn => {
+        const active = btn.dataset.mode === state.mode;
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+        btn.className = active
+          ? "mode-tab px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] transition-colors"
+          : "mode-tab px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors";
+      });
+
+      const setOppCls = (btn, on) => {
+        btn.className = on
+          ? "px-2.5 py-1 rounded-md font-medium bg-[var(--primary)] text-[var(--primary-foreground)]"
+          : "px-2.5 py-1 rounded-md font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)]";
+      };
+      setOppCls(oppAiBtn, state.opponent === "ai");
+      setOppCls(opp2pBtn, state.opponent === "local");
+      setOppCls(oppOnlineBtn, state.opponent === "online");
+      labelO.textContent = state.opponent === "ai" ? "Bot" : (state.opponent === "online" ? (state.onlineRole === "O" ? "You (O)" : "Friend") : "O");
+      botDiffSelect.style.display = state.opponent === "ai" ? "inline-block" : "none";
+
+      // Online 1v1 Panel
+      onlinePanel.style.display = state.opponent === "online" ? "block" : "none";
+      if (state.opponent === "online") {
+        const isIdle = state.onlineStatus === "idle" || (state.onlineStatus === "error" && !state.onlineRoom);
+        onlineIdle.style.display = isIdle ? "flex" : "none";
+        onlineActive.style.display = isIdle ? "none" : "flex";
+        if (!isIdle) {
+          onlineRoomPill.textContent = `Room: ${state.onlineRoom}`;
+          if (state.onlineStatus === "connected") {
+            onlineDot.style.backgroundColor = "var(--success)";
+            onlineStatusText.textContent = `Connected — You are ${state.onlineRole}`;
+          } else if (state.onlineStatus === "waiting") {
+            onlineDot.style.backgroundColor = "var(--warning)";
+            onlineStatusText.textContent = "Waiting for friend — text them the link!";
+          } else if (state.onlineStatus === "connecting") {
+            onlineDot.style.backgroundColor = "var(--warning)";
+            onlineStatusText.textContent = "Connecting…";
+          } else {
+            onlineDot.style.backgroundColor = "var(--error)";
+            onlineStatusText.textContent = "Disconnected";
+          }
+          btnShareInvite.style.display = typeof navigator.share === "function" ? "inline-block" : "none";
+        }
+        onlineErrorEl.style.display = state.onlineErrorMsg ? "block" : "none";
+        onlineErrorEl.textContent = state.onlineErrorMsg || "";
+      }
+
+      const meta = {
+        fade: {
+          pill: "Mode 1 · Fade",
+          sub: "Play fast — if the clock hits zero, you lose your oldest spot and your opponent can steal it.",
+          hint: "Fading bar shows which mark is at risk if you hesitate."
+        },
+        stacked: {
+          pill: "Mode 2 · Stacked 3D",
+          sub: "27-cubie 3×3×3 Rubik's Cube — drag in any direction to spin, slide Rubik's ↔ Spread to reach inside.",
+          hint: "Hover any cubie to sight its 3D row, column, and vertical stack through all 3 floors."
+        },
+        classic: {
+          pill: "Mode 3 · Classic",
+          sub: "Classic 3×3 Tic-Tac-Toe with no clock and no extra layers.",
+          hint: "Standard 8 win lines — rows, columns, and diagonals."
+        },
+        mega: {
+          pill: "Mode 4 · Mega (4×4)",
+          sub: "3 in a row (including your Mega blocks!) fuses into a locked Blue Mega X or Red Mega O — align 3 Mega blocks to win!",
+          hint: "Chain off your own Mega blocks as regular pieces to forge new Megas; existing Mega blocks stay locked."
+        }
+      }[state.mode];
+
+      modePill.textContent = meta.pill;
+      modeSubtitle.textContent = meta.sub;
+      footerHint.textContent = meta.hint;
+
+      fadeSpeedWrap.style.display = state.mode === "fade" ? "flex" : "none";
+      fadeHud.style.display = state.mode === "fade" ? "block" : "none";
+      stackViewWrap.style.display = state.mode === "stacked" ? "flex" : "none";
+      orbitControls.style.display = state.stack3DView ? "inline-flex" : "none";
+      rubikSliderBar.style.display = (state.mode === "stacked" && state.stack3DView) ? "flex" : "none";
+      stackViewToggle.textContent = state.stack3DView ? "View: Rubik's 3D" : "View: Flat Trio";
+      radarToggle.textContent = state.radarOn ? "Hints: On" : "Hints: Off";
+      radarToggle.style.borderColor = state.radarOn ? "var(--primary)" : "";
+      radarToggle.style.color = state.radarOn ? "var(--foreground)" : "var(--muted-foreground)";
+
+      const spinBtn = document.getElementById("rot-spin");
+      if (spinBtn) {
+        spinBtn.textContent = state.autoSpin ? "Stop" : "Spin";
+        spinBtn.style.backgroundColor = state.autoSpin ? "var(--primary)" : "";
+        spinBtn.style.color = state.autoSpin ? "var(--primary-foreground)" : "";
+      }
+
+      document.querySelectorAll(".floor-btn").forEach(btn => {
+        const fVal = btn.dataset.floor === "all" ? null : Number(btn.dataset.floor);
+        const on = state.focusFloor === fVal;
+        btn.style.backgroundColor = on ? "var(--primary)" : "";
+        btn.style.color = on ? "var(--primary-foreground)" : "var(--muted-foreground)";
+      });
+
+      scoreX.textContent = state.scores.X;
+      scoreO.textContent = state.scores.O;
+      scoreD.textContent = state.scores.D;
+
+      if (state.winner === "DRAW") {
+        turnBadge.textContent = "=";
+        turnBadge.style.color = "var(--foreground)";
+        statusMain.textContent = "It's a Draw!";
+        statusSub.textContent = "Board full — hit New Round to run it back.";
+      } else if (state.winner) {
+        turnBadge.textContent = state.winner;
+        turnBadge.style.color = markColor(state.winner);
+        statusMain.textContent = `${playerLabel(state.winner)} Wins!`;
+        statusSub.textContent = `Winning line: ${state.winKind}`;
+      } else {
+        turnBadge.textContent = state.turn;
+        turnBadge.style.color = markColor(state.turn);
+        statusMain.textContent = `${playerLabel(state.turn)}'s Turn`;
+        if (state.mode === "fade") {
+          if (!state.clockActive) statusSub.textContent = "Place your first mark to start the Fade clock.";
+          else if (state.stolenTargetIdx !== null) statusSub.textContent = "Spot just faded! Tap the glowing red square to steal it!";
+          else if (state.moveOrder[state.turn].length > 0) statusSub.textContent = "Move before time runs out or lose your fading mark!";
+          else statusSub.textContent = "Move fast before the clock runs out!";
+        } else if (state.mode === "stacked") {
+          const oppThreats = state.radarOn ? getThreats3D().filter(t => t.player !== state.turn) : [];
+          if (oppThreats.length > 0) {
+            statusSub.textContent = `⚠ Danger: ${oppThreats[0].kind} — block the red target cubie!`;
+          } else {
+            statusSub.textContent = "49 winning lines active — drag the Rubik's cube to inspect every angle.";
+          }
+        } else if (state.mode === "mega") {
+          statusSub.textContent = state.megaEventMsg || "Get 3 normal marks in a row to forge a Mega piece — 3 Mega in a row wins!";
+        } else {
+          statusSub.textContent = "Connect 3 in a row to win.";
+        }
+      }
+
+      if (state.mode === "fade") {
+        if (state.winner) fadeHudLabel.textContent = "Round finished";
+        else if (!state.clockActive) {
+          fadeHudLabel.textContent = "Shot clock ready — make the opening move";
+          fadeClockReadout.textContent = (state.fadeLimitMs / 1000).toFixed(1) + "s";
+          fadeClockBar.style.width = "100%";
+          fadeClockBar.style.backgroundColor = markColor(state.turn);
+        } else {
+          const atRisk = state.moveOrder[state.turn].length > 0;
+          fadeHudLabel.textContent = atRisk ? `${playerLabel(state.turn)}'s oldest mark is fading!` : `${playerLabel(state.turn)}'s shot clock`;
+        }
+      }
+    }
+
+    function renderBoard() {
+      if (state.mode === "stacked" && state.stack3DView) {
+        renderBoardRubiks3D();
+        return;
+      }
+      boardStage.innerHTML = "";
+      if (state.mode === "stacked") renderBoardStackedFlat();
+      else if (state.mode === "mega") renderBoardMega();
+      else renderBoard2D();
+    }
+
+    function renderAll() {
+      renderChrome();
+      renderBoard();
+    }
+
+    // ---------- Event Listeners ----------
+    document.querySelectorAll(".mode-tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (state.mode === btn.dataset.mode) return;
+        state.mode = btn.dataset.mode;
+        startNewRound();
+      });
+    });
+
+    oppAiBtn.addEventListener("click", () => {
+      if (state.opponent === "ai") return;
+      disconnectOnline(true);
+      state.opponent = "ai";
+      state.scores = { X: 0, O: 0, D: 0 };
+      startNewRound(false);
+    });
+
+    opp2pBtn.addEventListener("click", () => {
+      if (state.opponent === "local") return;
+      disconnectOnline(true);
+      state.opponent = "local";
+      state.scores = { X: 0, O: 0, D: 0 };
+      startNewRound(false);
+    });
+
+    oppOnlineBtn.addEventListener("click", () => {
+      if (state.opponent === "online") return;
+      state.opponent = "online";
+      state.scores = { X: 0, O: 0, D: 0 };
+      startNewRound(false);
+    });
+
+    document.getElementById("btn-host-room").addEventListener("click", hostOnlineRoom);
+    document.getElementById("btn-join-room").addEventListener("click", () => joinOnlineRoom(joinCodeInput.value));
+    joinCodeInput.addEventListener("keydown", (e) => { if (e.key === "Enter") joinOnlineRoom(joinCodeInput.value); });
+    btnCopyInvite.addEventListener("click", copyInviteToClipboard);
+    btnShareInvite.addEventListener("click", async () => {
+      if (typeof navigator.share === "function" && state.onlineRoom) {
+        try {
+          await navigator.share({
+            title: "Pro Tic-Tac-Toe — 1v1 Invite",
+            text: `Tap to play Pro Tic-Tac-Toe with me (Room ${state.onlineRoom}):`,
+            url: getInviteUrl()
+          });
+        } catch (_) {}
+      }
+    });
+    document.getElementById("btn-leave-room").addEventListener("click", () => disconnectOnline(false));
+
+    botDiffSelect.addEventListener("change", () => {
+      state.difficulty = botDiffSelect.value;
+      startNewRound();
+    });
+
+    fadeSpeedSelect.addEventListener("change", () => {
+      state.fadeLimitMs = Number(fadeSpeedSelect.value);
+      startNewRound();
+    });
+
+    stackViewToggle.addEventListener("click", () => {
+      state.stack3DView = !state.stack3DView;
+      renderAll();
+    });
+
+    radarToggle.addEventListener("click", () => {
+      state.radarOn = !state.radarOn;
+      renderAll();
+    });
+
+    explodeSlider.addEventListener("input", () => {
+      state.explode = Number(explodeSlider.value) / 100;
+      renderBoard();
+    });
+
+    document.querySelectorAll(".floor-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.focusFloor = btn.dataset.floor === "all" ? null : Number(btn.dataset.floor);
+        renderAll();
+      });
+    });
+
+    document.getElementById("rot-spin").addEventListener("click", () => {
+      state.autoSpin = !state.autoSpin;
+      renderChrome();
+    });
+
+    document.getElementById("rot-left").addEventListener("click", () => {
+      state.autoSpin = false;
+      state.yawDeg = (state.yawDeg - 28 + 360) % 360;
+      renderAll();
+    });
+    document.getElementById("rot-right").addEventListener("click", () => {
+      state.autoSpin = false;
+      state.yawDeg = (state.yawDeg + 28) % 360;
+      renderAll();
+    });
+    document.getElementById("rot-reset").addEventListener("click", () => {
+      state.autoSpin = false;
+      state.yawDeg = -34;
+      state.pitchDeg = 26;
+      state.focusFloor = null;
+      renderAll();
+    });
+
+    soundBtn.addEventListener("click", () => {
+      sfxEnabled = !sfxEnabled;
+      soundBtn.textContent = sfxEnabled ? "SFX: On" : "SFX: Off";
+      if (sfxEnabled) SFX.placeX();
+    });
+
+    document.getElementById("btn-new-round").addEventListener("click", startNewRound);
+
+    document.getElementById("btn-reset-scores").addEventListener("click", () => {
+      state.scores = { X: 0, O: 0, D: 0 };
+      startNewRound();
+    });
+
+    startNewRound(false);
+    requestAnimationFrame(tickLoop);
+
+    // Auto-join if friend tapped a ?room=XXXX invite link!
+    window.addEventListener("load", () => {
+      const urlRoom = new URLSearchParams(window.location.search).get("room");
+      if (urlRoom) {
+        state.opponent = "online";
+        joinCodeInput.value = urlRoom.toUpperCase();
+        renderAll();
+        setTimeout(() => joinOnlineRoom(urlRoom), 250);
+      }
+    });
+  </script>
+</body>
+</html>
