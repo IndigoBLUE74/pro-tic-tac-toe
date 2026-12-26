@@ -410,6 +410,17 @@
       </div>
     </nav>
 
+    <!-- On-demand help keeps the game board clear during play. -->
+    <details id="rules-help" class="rounded-lg border border-[var(--card-border)] bg-[var(--card)] text-xs">
+      <summary class="cursor-pointer px-3 py-2 font-semibold rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)]">Rules &amp; Help</summary>
+      <div class="px-3 pb-3 space-y-1.5 leading-relaxed">
+        <p id="rules-mode" class="font-semibold"></p>
+        <p id="rules-summary"></p>
+        <p id="rules-hint" class="text-[var(--muted-foreground)]"></p>
+        <p class="text-[var(--muted-foreground)]">Vs Bot: earn profile points through play; beat the current target to unlock the next milestone. The first 4 moves calibrate your speed baseline.</p>
+      </div>
+    </details>
+
     <!-- Main Game Card -->
     <main class="rounded-xl bg-[var(--card)] border border-[var(--border)] p-4 sm:p-5 space-y-3">
 
@@ -464,13 +475,13 @@
               <strong class="text-[var(--foreground)]">--</strong> / <strong class="text-[var(--foreground)]">--</strong>
             </span>
             <span class="px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)]">
-              <strong id="score-pts" style="color: var(--chart-1)">0</strong>
-              <span class="text-[var(--muted-foreground)]"> / </span>
+              <span class="text-[var(--muted-foreground)]">Points </span><strong id="score-pts" style="color: var(--chart-1)">0</strong>
+              <span class="text-[var(--muted-foreground)]"> / Target </span>
               <strong id="score-target" style="color: var(--success)">500</strong>
             </span>
-            <button id="btn-reset-profile" type="button" title="Reset player baseline & score"
-              class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] px-1">
-              ↺
+            <button id="btn-reset-profile" type="button" title="Reset selected player's progress and start a new round"
+              class="px-2 py-1 rounded-md border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary)]">
+              Reset Profile
             </button>
           </div>
         </div>
@@ -926,8 +937,9 @@
 
     // ---------- DOM Refs ----------
     const boardStage = document.getElementById("board-stage");
-    const modePill = document.getElementById("mode-pill");
-    const modeSubtitle = document.getElementById("mode-subtitle");
+    const rulesMode = document.getElementById("rules-mode");
+    const rulesSummary = document.getElementById("rules-summary");
+    const rulesHint = document.getElementById("rules-hint");
     const turnBadge = document.getElementById("turn-badge");
     const statusMain = document.getElementById("status-main");
     const statusSub = document.getElementById("status-sub");
@@ -947,7 +959,6 @@
     const explodeSlider = document.getElementById("explode-slider");
     const stackViewToggle = document.getElementById("stack-view-toggle");
     const radarToggle = document.getElementById("radar-toggle");
-    const footerHint = document.getElementById("footer-hint");
     const oppAiBtn = document.getElementById("opp-ai");
     const opp2pBtn = document.getElementById("opp-2p");
     const oppOnlineBtn = document.getElementById("opp-online");
@@ -2453,30 +2464,30 @@
 
       const meta = {
         fade: {
-          pill: "Mode 1 · Fade",
+          title: "Fade",
           sub: "Play fast — if the clock hits zero, you lose your oldest spot and your opponent can steal it.",
-          hint: "Fading bar shows which mark is at risk if you hesitate."
+          hint: "The fading bar shows which mark is at risk. The clock keeps running while you read these rules."
         },
         stacked: {
-          pill: "Mode 2 · Stacked 3D",
+          title: "Stacked (3D)",
           sub: "27-cubie 3×3×3 Rubik's Cube — drag in any direction to spin, slide Rubik's ↔ Spread to reach inside.",
-          hint: "Hover any cubie to sight its 3D row, column, and vertical stack through all 3 floors."
+          hint: "49 winning lines. With Hints on, red marks opponent threats and green marks winning shots. Use the floor pad to place pieces."
         },
         classic: {
-          pill: "Mode 3 · Classic",
+          title: "Classic",
           sub: "Classic 3×3 Tic-Tac-Toe with no clock and no extra layers.",
           hint: "Standard 8 win lines — rows, columns, and diagonals."
         },
         mega: {
-          pill: "Mode 4 · Mega (4×4)",
+          title: "Mega (4×4)",
           sub: "3 in a row (including your Mega blocks!) fuses into a locked Blue Mega X or Red Mega O — align 3 Mega blocks to win!",
           hint: "Chain off your own Mega blocks as regular pieces to forge new Megas; existing Mega blocks stay locked."
         }
       }[state.mode];
 
-      if (modePill) modePill.textContent = "";
-      if (modeSubtitle) modeSubtitle.textContent = "";
-      if (footerHint) footerHint.textContent = "";
+      rulesMode.textContent = meta.title;
+      rulesSummary.textContent = meta.sub;
+      rulesHint.textContent = meta.hint;
 
       fadeSpeedWrap.style.display = state.mode === "fade" ? "flex" : "none";
       fadeHud.style.display = state.mode === "fade" ? "block" : "none";
@@ -2681,6 +2692,8 @@
     newPlayerInput.addEventListener("keydown", (e) => { if (e.key === "Enter") saveNewPlayer(); });
 
     document.getElementById("btn-reset-profile").addEventListener("click", () => {
+      const name = AdaptiveEngine.current().name;
+      if (!window.confirm(`Reset ${name}'s saved baseline, adaptive skill, points and best score? This also clears the round scores and starts a new round. Other player profiles will not change.`)) return;
       AdaptiveEngine.resetCurrent();
       state.adaptiveFeed = `${AdaptiveEngine.current().name}'s baseline & score reset — ready to recalibrate!`;
       state.scores = { X: 0, O: 0, D: 0 };
