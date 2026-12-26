@@ -314,18 +314,8 @@
   <div class="max-w-3xl mx-auto px-3 sm:px-5 py-4 space-y-3.5">
 
     <!-- Header -->
-    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-3 border-b border-[var(--border)]">
-      <div>
-        <div class="flex items-center gap-2">
-          <h1 class="text-lg font-bold tracking-tight">Pro Tic-Tac-Toe</h1>
-          <span id="mode-pill" class="text-xs font-mono px-2 py-0.5 rounded-full bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">
-            Mode 2 · Stacked 3D
-          </span>
-        </div>
-        <p id="mode-subtitle" class="text-xs text-[var(--muted-foreground)] mt-0.5">
-          Interactive 3×3×3 Rubik's Cube — drag in 3D to spin, slide to explode layers, and watch Threat Radar.
-        </p>
-      </div>
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2.5 border-b border-[var(--border)]">
+      <h1 class="text-lg font-bold tracking-tight">Pro Tic-Tac-Toe</h1>
 
       <div class="flex items-center gap-1.5 flex-wrap">
         <div class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--card)] p-0.5 text-xs">
@@ -454,58 +444,51 @@
         </div>
       </div>
 
-      <!-- Real-Time Adaptive Coach & Player Profile Bar (vs Bot) -->
-      <div id="adaptive-bar" class="rounded-lg border border-[var(--card-border)] bg-[var(--background)] px-3 py-2.5 space-y-2 text-xs">
+      <!-- Compact Adaptive Player & Score Strip (vs Bot) -->
+      <div id="adaptive-bar" class="rounded-lg border border-[var(--card-border)] bg-[var(--background)] px-3 py-2 space-y-1.5 text-xs">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <!-- Player Switcher (Pass to Sharon / Any Friend!) -->
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="text-[var(--muted-foreground)]">Player:</span>
             <select id="profile-select" aria-label="Player profile"
               class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-semibold text-xs"></select>
-            <button id="btn-new-player" type="button" title="Add a fresh player profile (e.g. Sharon)"
+            <button id="btn-new-player" type="button" title="Add player (e.g. Sharon)"
               class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:border-[var(--primary)] font-medium">
-              + New Player
+              + Player
             </button>
             <span id="adaptive-rank-pill" class="px-2 py-0.5 rounded-full font-mono font-semibold border border-[var(--border)] bg-[var(--card)]">
-              Calibrating…
+              Cal 0/4
             </span>
           </div>
 
-          <!-- Live Seconds & Score to Beat -->
-          <div class="flex items-center gap-2.5 font-mono flex-wrap">
+          <div class="flex items-center gap-2 font-mono flex-wrap">
             <span id="speed-readout" class="text-[var(--muted-foreground)]">
-              Last: <strong class="text-[var(--foreground)]">--</strong> · Avg: <strong class="text-[var(--foreground)]">--</strong>
+              <strong class="text-[var(--foreground)]">--</strong> / <strong class="text-[var(--foreground)]">--</strong>
             </span>
             <span class="px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)]">
-              Score: <strong id="score-pts" style="color: var(--chart-1)">0</strong>
-              <span class="text-[var(--muted-foreground)]"> / Beat </span>
+              <strong id="score-pts" style="color: var(--chart-1)">0</strong>
+              <span class="text-[var(--muted-foreground)]"> / </span>
               <strong id="score-target" style="color: var(--success)">500</strong>
             </span>
+            <button id="btn-reset-profile" type="button" title="Reset player baseline & score"
+              class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] px-1">
+              ↺
+            </button>
           </div>
         </div>
 
-        <!-- Inline Add Player Input (hidden until + New Player clicked) -->
         <div id="new-player-row" class="hidden items-center gap-1.5 pt-1 border-t border-[var(--card-border)]">
-          <input id="new-player-input" type="text" maxlength="18" placeholder="Friend's name (e.g. Sharon)"
-            class="flex-1 max-w-[200px] px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs" />
+          <input id="new-player-input" type="text" maxlength="18" placeholder="Name (e.g. Sharon)"
+            class="flex-1 max-w-[180px] px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] text-xs" />
           <button id="btn-save-player" type="button"
             class="px-2.5 py-1 rounded-md font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">
-            Start Baseline
+            Go
           </button>
           <button id="btn-cancel-player" type="button"
             class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)]">
-            Cancel
+            ✕
           </button>
         </div>
 
-        <!-- Real-Time Adaptation Feed -->
-        <div class="flex items-center justify-between gap-2 text-[11px] text-[var(--muted-foreground)]">
-          <span id="adaptive-feed">Play 4 moves to lock in your personal speed baseline — then the game pushes you faster.</span>
-          <button id="btn-reset-profile" type="button" title="Reset this player's baseline & score"
-            class="shrink-0 underline hover:text-[var(--foreground)]">
-            Reset Profile
-          </button>
-        </div>
+        <div id="adaptive-feed" class="hidden text-[11px] font-medium text-[var(--muted-foreground)]"></div>
       </div>
 
       <!-- Online 1v1 P2P Lobby Bar (Visible only in Online 1v1 mode) -->
@@ -580,50 +563,17 @@
       <div id="board-stage" class="flex flex-col items-center justify-center py-1 min-h-[300px]"></div>
 
       <!-- Action Footer -->
-      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--card-border)]">
-        <div id="footer-hint" class="text-xs text-[var(--muted-foreground)]">
-          Red laser = Bot threat to block · Green laser = your winning shot · Drag cube to rotate 360°.
-        </div>
-        <div class="flex items-center gap-2">
-          <button id="btn-reset-scores"
-            class="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">
-            Reset Score
-          </button>
-          <button id="btn-new-round"
-            class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition-opacity">
-            New Round
-          </button>
-        </div>
+      <div class="flex items-center justify-end gap-2 pt-2.5 border-t border-[var(--card-border)]">
+        <button id="btn-reset-scores"
+          class="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">
+          Reset Score
+        </button>
+        <button id="btn-new-round"
+          class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition-opacity">
+          New Round
+        </button>
       </div>
     </main>
-
-    <!-- Compact Rules Reference -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
-      <div class="rounded-lg bg-[var(--card)] border border-[var(--card-border)] p-3">
-        <div class="font-semibold mb-1" style="color: var(--chart-1)">1. Fade</div>
-        <p class="text-[var(--muted-foreground)] leading-relaxed">
-          Beat the clock every turn. Hesitate and your oldest mark fades so your opponent can steal it.
-        </p>
-      </div>
-      <div class="rounded-lg bg-[var(--card)] border border-[var(--card-border)] p-3">
-        <div class="font-semibold mb-1" style="color: var(--chart-2)">2. Stacked (3D)</div>
-        <p class="text-[var(--muted-foreground)] leading-relaxed">
-          27-cubie 3×3×3 Rubik's Cube with 49 win lines. Drag in 3D to spin and slide to spread layers.
-        </p>
-      </div>
-      <div class="rounded-lg bg-[var(--card)] border border-[var(--card-border)] p-3">
-        <div class="font-semibold mb-1" style="color: var(--chart-3)">3. Classic</div>
-        <p class="text-[var(--muted-foreground)] leading-relaxed">
-          Pure 3×3 Tic-Tac-Toe with no clock and no extra layers — 100% offline AI included.
-        </p>
-      </div>
-      <div class="rounded-lg bg-[var(--card)] border border-[var(--card-border)] p-3">
-        <div class="font-semibold mb-1" style="color: var(--error)">4. Mega (4×4)</div>
-        <p class="text-[var(--muted-foreground)] leading-relaxed">
-          Get 3 in a row to fuse into a locked Blue Mega X or Red Mega O blocker. Line up 3 Mega pieces to win!
-        </p>
-      </div>
-    </section>
   </div>
 
   <script>
@@ -1773,8 +1723,8 @@
 
         const legend = document.createElement("div");
         legend.id = "rubik-legend";
-        legend.className = "text-xs text-[var(--muted-foreground)] text-center min-h-[18px]";
-        legend.textContent = "Drag to spin 360° · Hover shows exact target before you click";
+        legend.className = "text-xs text-[var(--muted-foreground)] text-center min-h-[16px]";
+        legend.textContent = "";
         leftCol.appendChild(legend);
         layout.appendChild(leftCol);
 
@@ -2150,9 +2100,7 @@
       svgEl("g", { id: "rubik-hover-laser", "pointer-events": "none" }, svg);
 
       const legend = document.getElementById("rubik-legend");
-      if (legend) {
-        legend.innerHTML = `<span>Drag cube to spin 360°</span> · <span>Click any floor square →</span>`;
-      }
+      if (legend) legend.textContent = "";
     }
 
     function updateRubiksHoverLaser(svg, r, c, activeLayer) {
@@ -2168,7 +2116,7 @@
       if (!g) return;
       g.innerHTML = "";
       if (r === null || c === null || state.winner) {
-        if (legend) legend.innerHTML = `<span>Drag to spin 360°</span> · <span>Hover shows exact target before clicking</span>`;
+        if (legend) legend.textContent = "";
         return;
       }
 
@@ -2183,7 +2131,7 @@
       const rNames = ["Back", "Mid", "Front"];
       const cNames = ["Left", "Mid", "Right"];
       if (legend) {
-        legend.innerHTML = `<span class="font-semibold" style="color: var(--warning)">Target: ${fNames[activeLayer]} · ${rNames[r]}-${cNames[c]}</span> <span class="opacity-75">(click to place ${state.turn})</span>`;
+        legend.innerHTML = `<span class="font-semibold font-mono" style="color: var(--warning)">${fNames[activeLayer]} · ${rNames[r]}-${cNames[c]}</span>`;
       }
 
       const yaw = state.yawDeg;
@@ -2526,9 +2474,9 @@
         }
       }[state.mode];
 
-      modePill.textContent = meta.pill;
-      modeSubtitle.textContent = meta.sub;
-      footerHint.textContent = meta.hint;
+      if (modePill) modePill.textContent = "";
+      if (modeSubtitle) modeSubtitle.textContent = "";
+      if (footerHint) footerHint.textContent = "";
 
       fadeSpeedWrap.style.display = state.mode === "fade" ? "flex" : "none";
       fadeHud.style.display = state.mode === "fade" ? "block" : "none";
@@ -2578,59 +2526,52 @@
 
         const lastTxt = prof.lastMoveMs !== null ? `${(prof.lastMoveMs / 1000).toFixed(2)}s` : "--";
         const avgTxt = prof.avgMoveMs !== null ? `${(prof.avgMoveMs / 1000).toFixed(2)}s` : "--";
-        speedReadout.innerHTML = `Last: <strong class="text-[var(--foreground)]">${lastTxt}</strong> · Avg: <strong class="text-[var(--foreground)]">${avgTxt}</strong>`;
+        speedReadout.innerHTML = `Last <strong class="text-[var(--foreground)]">${lastTxt}</strong> · Avg <strong class="text-[var(--foreground)]">${avgTxt}</strong>`;
         scorePtsEl.textContent = String(prof.score);
         scoreTargetEl.textContent = String(prof.targetScore);
-        adaptiveFeedEl.textContent = state.adaptiveFeed || (
-          prof.baselineMs === null
-            ? `Play ${CALIBRATION_MOVES} moves to set ${prof.name}'s baseline speed — then the game pushes you faster!`
-            : `Adaptive Lv.${lv} active for ${prof.name} · Auto Fade clock: ${(prof.adaptiveClockMs / 1000).toFixed(1)}s · Beat ${prof.targetScore} pts!`
-        );
+        if (state.adaptiveFeed) {
+          adaptiveFeedEl.style.display = "block";
+          adaptiveFeedEl.textContent = state.adaptiveFeed;
+        } else {
+          adaptiveFeedEl.style.display = "none";
+        }
       }
 
       if (state.winner === "DRAW") {
         turnBadge.textContent = "=";
         turnBadge.style.color = "var(--foreground)";
-        statusMain.textContent = "It's a Draw!";
-        statusSub.textContent = "Board full — hit New Round to run it back.";
+        statusMain.textContent = "Draw";
+        statusSub.textContent = "";
       } else if (state.winner) {
         turnBadge.textContent = state.winner;
         turnBadge.style.color = markColor(state.winner);
-        statusMain.textContent = `${playerLabel(state.winner)} Wins!`;
-        statusSub.textContent = `Winning line: ${state.winKind}`;
+        statusMain.textContent = `${playerLabel(state.winner)} Wins`;
+        statusSub.textContent = state.winKind;
       } else {
         turnBadge.textContent = state.turn;
         turnBadge.style.color = markColor(state.turn);
         statusMain.textContent = `${playerLabel(state.turn)}'s Turn`;
         if (state.mode === "fade") {
-          if (!state.clockActive) statusSub.textContent = "Place your first mark to start the Fade clock.";
-          else if (state.stolenTargetIdx !== null) statusSub.textContent = "Spot just faded! Tap the glowing red square to steal it!";
-          else if (state.moveOrder[state.turn].length > 0) statusSub.textContent = "Move before time runs out or lose your fading mark!";
-          else statusSub.textContent = "Move fast before the clock runs out!";
+          statusSub.textContent = state.stolenTargetIdx !== null ? "STEAL!" : "";
         } else if (state.mode === "stacked") {
           const oppThreats = state.radarOn ? getThreats3D().filter(t => t.player !== state.turn) : [];
-          if (oppThreats.length > 0) {
-            statusSub.textContent = `⚠ Danger: ${oppThreats[0].kind} — block the red target cubie!`;
-          } else {
-            statusSub.textContent = "49 winning lines active — drag the Rubik's cube to inspect every angle.";
-          }
+          statusSub.textContent = oppThreats.length > 0 ? `⚠ ${oppThreats[0].kind}` : "";
         } else if (state.mode === "mega") {
-          statusSub.textContent = state.megaEventMsg || "Get 3 normal marks in a row to forge a Mega piece — 3 Mega in a row wins!";
+          statusSub.textContent = state.megaEventMsg || "";
         } else {
-          statusSub.textContent = "Connect 3 in a row to win.";
+          statusSub.textContent = "";
         }
       }
 
       if (state.mode === "fade") {
-        if (state.winner) fadeHudLabel.textContent = "Round finished";
+        if (state.winner) fadeHudLabel.textContent = "";
         else if (!state.clockActive) {
-          fadeHudLabel.textContent = "Shot clock ready — make the opening move";
+          fadeHudLabel.textContent = "Clock";
           fadeClockReadout.textContent = (state.fadeLimitMs / 1000).toFixed(1) + "s";
           fadeClockBar.style.width = "100%";
           fadeClockBar.style.backgroundColor = markColor(state.turn);
         } else {
-          const atRisk = state.moveOrder[state.turn].length > 0;
-          fadeHudLabel.textContent = atRisk ? `${playerLabel(state.turn)}'s oldest mark is fading!` : `${playerLabel(state.turn)}'s shot clock`;
+          fadeHudLabel.textContent = `${playerLabel(state.turn)}`;
         }
       }
     }
